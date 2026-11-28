@@ -12,8 +12,12 @@ const school = './games/school-days/index.html';
 const time = new Date('2026-11-28T00:00:00Z');
 const direction = { up: 'ArrowUp', left: 'ArrowLeft', right: 'ArrowRight', down: 'ArrowDown' };
 
-test.use({ launchOptions: { args: ['--enable-unsafe-swiftshader'] } });
-test.setTimeout(60000);
+test.use({
+  launchOptions: { args: ['--enable-unsafe-swiftshader'] },
+  ...(process.env.CI && { viewport: { width: 640, height: 480 }, deviceScaleFactor: 0.5 }),
+});
+// Hosted Chromium uses software WebGL. Keep the CSS test sizes and allow for slower rasterization.
+test.setTimeout(process.env.CI ? 180000 : 60000);
 
 async function start(page, url = school) {
   await page.clock.install({ time });
@@ -1064,7 +1068,7 @@ async function entireSchool(page, input, touchMode, testInfo) {
 }
 
 test('keyboard plays all four chapters in one continuous save from the first classroom', async ({ page }, testInfo) => {
-  test.setTimeout(150000);
+  test.setTimeout(process.env.CI ? 420000 : 150000);
   await start(page);
   await entireSchool(page, keyboard(page), false, testInfo);
 });
@@ -1072,7 +1076,7 @@ test('keyboard plays all four chapters in one continuous save from the first cla
 test.describe('installed school offline package', () => {
   test.use({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
   test('cancels, retries, reopens offline and plays every chapter before updating', async ({ page, context }, testInfo) => {
-    test.setTimeout(180000);
+    test.setTimeout(process.env.CI ? 480000 : 180000);
     const prefix = '/games-preview/';
     const serve = createPreview({ basePath: prefix, isRelease: true }).listeners('request')[0];
     const dist = resolve(__dirname, '../../dist');

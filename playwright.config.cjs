@@ -6,6 +6,7 @@ const baseURL = `http://127.0.0.1:${port}/games-preview/`;
 
 module.exports = defineConfig({
   testDir: './scripts/browser',
+  fullyParallel: Boolean(process.env.CI),
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
   use: {

@@ -14,7 +14,11 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -23,17 +27,20 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run verify
+      - run: npm run build
+      - run: npm test
+        if: matrix.shard == 1
+      - run: npm run test:browser -- --shard=${{ matrix.shard }}/4
       - name: Save browser failure traces
         if: failure()
         uses: actions/upload-artifact@v6
         with:
-          name: browser-failure
+          name: browser-failure-${{ matrix.shard }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
       - name: Upload verified Pages build
-        if: inputs.upload-pages
+        if: inputs.upload-pages && matrix.shard == 1
         uses: actions/upload-pages-artifact@v4
         with:
           path: dist

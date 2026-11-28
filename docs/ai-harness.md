@@ -37,4 +37,4 @@ npm run ai -- run
 | `npm run test:browser` | 실제 `dist/`에서 320px 터치, 키보드 조작, 체크포인트 복원, 두 게임의 오프라인 실행 |
 | GitHub Actions | PR에서 같은 검사를 실행하고 실패한 브라우저의 스크린샷과 트레이스를 저장. `main`에서는 검사를 통과한 빌드 산출물을 GitHub Pages에 게시 |
 
-브라우저 검사만 다시 실행할 때는 먼저 `npm run build`로 현재 소스의 `dist/`를 생성합니다. 원격 CI는 공개 배포 빌드를 검사하며 AI 실행은 로컬에서 시작합니다. [Playwright CI 공식 문서](https://playwright.dev/docs/ci) · [GitHub Actions 재사용 워크플로](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)
+브라우저 검사만 다시 실행할 때는 먼저 `npm run build`로 현재 소스의 `dist/`를 생성합니다. 원격 CI는 브라우저 검사를 네 작업으로 나누어 소프트웨어 WebGL 환경에서 실행합니다. Pages 게시 작업은 네 작업이 모두 성공한 뒤 시작합니다. AI 실행은 로컬에서 시작합니다. [Playwright CI 공식 문서](https://playwright.dev/docs/ci) · [GitHub Actions 재사용 워크플로](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)
