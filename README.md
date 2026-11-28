@@ -1,6 +1,6 @@
 # 작은 놀이터
 
-브라우저에서 바로 즐길 수 있는 어린이용 웹 게임 모음입니다. HTML, CSS, JavaScript 파일로 구성되어 있어 패키지 설치나 빌드가 필요 없습니다.
+브라우저에서 바로 즐길 수 있는 어린이용 웹 게임 모음입니다. 공개 게임은 HTML, CSS, JavaScript로 실행됩니다. 개발용 Node.js 도구로 설치 가능한 웹 앱을 빌드하고 배포 전에 검증합니다.
 
 ## 첫 게임 · 토끼 키우기
 
@@ -14,20 +14,35 @@
 
 숲길의 12개 지점에 토끼궁수, 토끼포병, 토끼마법사, 토끼공주를 배치해 20단계의 몬스터 침공을 막는 타워 디펜스입니다. 몬스터를 물리쳐 얻은 당근으로 토끼를 더 배치하거나 최대 3레벨까지 강화할 수 있습니다. 진행은 단계 시작 지점에서 저장되므로 같은 브라우저와 주소에서 이어서 플레이할 수 있습니다.
 
+모바일 세로 전장, 첫 배치 안내, 대장몹 경고, 음소거 가능한 효과음을 지원합니다. 작은 놀이터를 홈 화면에 설치하고 초기 온라인 접속 후 두 게임을 오프라인에서 열 수 있습니다.
+
 - [제품 요구사항 문서](docs/rabbit-defense-prd.md)
 - [기능별 요구사항 및 검수 기준](docs/rabbit-defense-requirements.md)
+- [모바일 출시 후보 범위와 검증](docs/mobile-release.md)
+
+## 개발 계획 · 분홍토끼의 첫 학교생활
+
+첨부 그림의 분홍 토끼를 직접 움직여 교실 생활, 급식, 화장실 이용, 친구 사귀기를 체험하는 초등학교 1학년 3D 성장 게임입니다. [학교생활 게임 기획과 구현 순서](docs/school-days/README.md)
 
 ## 내 컴퓨터에서 열기
 
 저장소 루트에서 아래 명령을 실행한 뒤 [로컬 놀이터](http://127.0.0.1:8000/)를 엽니다. 미리보기에는 Node.js가 필요합니다.
 
 ```sh
-node scripts/preview.cjs
+npm run preview
 ```
 
 `site/index.html` 파일을 브라우저에서 직접 열어도 게임을 할 수 있습니다. 이 방식에서는 브라우저에 따라 자동 저장이 제한될 수 있습니다.
 
-타워 디펜스 전투와 20단계 진행 규칙은 `node --test scripts/rabbit-defense.test.cjs`로 검증할 수 있습니다.
+## 개발과 검증
+
+```sh
+npm ci
+npx playwright install chromium
+npm run verify
+```
+
+`npm run verify`는 배포용 `dist/`를 만들고 전투·큐 단위 테스트와 브라우저 회귀 테스트를 실행합니다. AI 작업은 `npm run ai -- status`로 확인하고 `npm run ai -- run`으로 실행합니다. [AI 개발 하네스](docs/ai-harness.md)
 
 ## 게임 추가하기
 
@@ -43,7 +58,9 @@ node scripts/preview.cjs
 3. **Actions → Deploy to GitHub Pages → Run workflow**로 첫 배포를 실행합니다. 이후에는 `main`에 푸시할 때 자동으로 배포합니다.
 4. 배포가 끝나면 **Settings → Pages**에서 주소를 확인합니다. 일반 프로젝트 저장소의 기본 주소는 `https://<계정>.github.io/<저장소>/`입니다.
 
-워크플로는 `site/` 폴더만 게시합니다. [GitHub Pages 게시 소스 설정](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+워크플로는 테스트를 통과한 `dist/` 산출물을 게시합니다. [GitHub Pages 게시 소스 설정](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+
+몽이의 첫 학교생활은 `games/school-days/index.html`에서 열립니다. 게임의 설정에서 설치와 학교 전체 오프라인 저장을 할 수 있습니다. 새 빌드의 HTTPS와 실기기 공개 기준은 [학교생활 출시 검수 기록](docs/school-days/09-release-verification.md)에 있습니다.
 
 ## 토끼 그림
 

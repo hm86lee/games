@@ -2,33 +2,85 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#122921">
   <meta name="description" content="토끼 부대를 배치하고 20번의 몬스터 침공을 막아요. 작은 놀이터의 타워 디펜스 게임.">
   <meta name="theme-color" content="#152720">
   <title>당근성 수비대 · 작은 놀이터</title>
   <link rel="stylesheet" href="../../assets/styles.css">
   <link rel="stylesheet" href="./defense.css">
+  <link rel="manifest" href="../../playground.webmanifest">
+  <link rel="apple-touch-icon" href="../../assets/playground-192.png">
+  <script defer src="../../assets/install.js"></script>
   <script defer src="./data.js"></script>
   <script defer src="./engine.js"></script>
   <script defer src="./field.js"></script>
+  <script defer src="./audio.js"></script>
   <script defer src="./game.js"></script>
 </head>
 <body class="defense">
   <header class="defense-header defense-shell">
     <a class="defense-home" href="../../index.html"><span aria-hidden="true">←</span> 작은 놀이터</a>
-    <button type="button" id="help-open" class="quiet-button">게임 방법</button>
+    <div class="header-actions">
+      <button type="button" id="install-app" class="quiet-button" hidden>설치</button>
+      <button type="button" id="sound" class="quiet-button" aria-label="효과음" aria-pressed="true">소리 켜짐</button>
+      <button type="button" id="help-open" class="quiet-button">게임 방법</button>
+    </div>
   </header>
 
   <main class="defense-shell">
     <section class="defense-hero" aria-labelledby="game-title">
       <div class="hero-copy">
         <h1 id="game-title">당근성 수비대</h1>
-        <p>토끼 부대와 함께 20번의 침공을 막아요.</p>
+        <p>토끼 부대를 이끌고 20번의 침공에서 당근성을 지켜요.</p>
       </div>
     </section>
     <noscript><p class="no-script">게임을 하려면 브라우저에서 JavaScript를 켜 주세요.</p></noscript>
 
     <div class="game-layout">
+      <section class="battle-panel" aria-labelledby="battle-title">
+        <div class="battle-top">
+          <div>
+            <div class="stage-label" id="stage-label">1 / 20 단계</div>
+            <h2 id="battle-title">숲길의 첫 소동</h2>
+          </div>
+          <dl class="resources">
+            <div><span class="life-icon" aria-hidden="true">♥</span><dt>성문</dt><dd id="lives">15 / 15</dd></div>
+            <div><span class="coin-icon" aria-hidden="true">◆</span><dt>당근</dt><dd id="coins">125</dd></div>
+          </dl>
+        </div>
+
+        <div id="guide" class="guide" hidden>
+          <p id="guide-text" role="status"></p>
+          <button type="button" id="guide-skip" class="quiet-button">건너뛰기</button>
+        </div>
+        <div class="field" aria-label="전장">
+          <canvas id="field-art" width="900" height="520" aria-hidden="true"></canvas>
+          <canvas id="field-motion" width="900" height="520" aria-hidden="true"></canvas>
+          <div id="pads" class="pads" role="group" aria-label="배치 지점 12곳"></div>
+          <div id="boss-alert" class="boss-alert" hidden>대장몹 등장!</div>
+          <div id="battle-overlay" class="battle-overlay" hidden>
+            <div>
+              <span id="overlay-emblem" class="overlay-emblem" aria-hidden="true"></span>
+              <strong id="overlay-title"></strong>
+              <p id="overlay-detail"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="battle-controls">
+          <div class="wave-brief">
+            <span id="phase-label" class="phase-label">배치 준비</span>
+            <span id="wave-detail"></span>
+            <progress id="wave-progress" aria-label="현재 침공 방어 진행률" value="0" max="1" hidden></progress>
+          </div>
+          <div class="actions">
+            <button type="button" id="speed" class="quiet-button" aria-label="배속 변경, 현재 1배">1×</button>
+            <button type="button" id="wave-action" class="start-button">1단계 시작</button>
+          </div>
+        </div>
+      </section>
+
       <aside class="barracks" aria-labelledby="barracks-title">
         <div class="barracks-heading">
           <h2 id="barracks-title">토끼 부대</h2>
@@ -45,43 +97,6 @@
           </div>
         </section>
       </aside>
-
-      <section class="battle-panel" aria-labelledby="battle-title">
-        <div class="battle-top">
-          <div>
-            <div class="stage-label" id="stage-label">1 / 20 단계</div>
-            <h2 id="battle-title">숲길의 첫 소동</h2>
-          </div>
-          <dl class="resources">
-            <div><span class="life-icon" aria-hidden="true">♥</span><dt>성문</dt><dd id="lives">15 / 15</dd></div>
-            <div><span class="coin-icon" aria-hidden="true">◆</span><dt>당근</dt><dd id="coins">125</dd></div>
-          </dl>
-        </div>
-
-        <div class="field" aria-label="전장">
-          <canvas id="field-art" width="900" height="520" aria-hidden="true"></canvas>
-          <canvas id="field-motion" width="900" height="520" aria-hidden="true"></canvas>
-          <div id="pads" class="pads" role="group" aria-label="배치 지점 12곳"></div>
-          <div id="battle-overlay" class="battle-overlay" hidden>
-            <div>
-              <strong id="overlay-title"></strong>
-              <p id="overlay-detail"></p>
-            </div>
-          </div>
-        </div>
-
-        <div class="battle-controls">
-          <div class="wave-brief">
-            <span id="phase-label" class="phase-label">배치 준비</span>
-            <span id="wave-detail"></span>
-          </div>
-          <div class="actions">
-            <button type="button" id="speed" class="quiet-button" aria-label="배속 변경, 현재 1배">1×</button>
-            <button type="button" id="wave-action" class="start-button">1단계 시작</button>
-          </div>
-        </div>
-      </section>
-
     </div>
 
     <div class="game-footer">

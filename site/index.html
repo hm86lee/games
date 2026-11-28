@@ -4,12 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="브라우저에서 바로 즐길 수 있는 작은 놀이터의 게임 모음">
+  <meta name="theme-color" content="#faf7ef">
   <title>작은 놀이터</title>
   <link rel="stylesheet" href="./assets/styles.css">
+  <link rel="manifest" href="./playground.webmanifest">
+  <link rel="apple-touch-icon" href="./assets/playground-192.png">
+  <script defer src="./assets/install.js"></script>
 </head>
 <body>
   <header class="site-header shell">
     <a class="brand" href="./index.html"><span aria-hidden="true">✿</span> 작은 놀이터</a>
+    <button type="button" id="install-app" class="secondary-button" hidden>놀이터 설치</button>
   </header>
 
   <main class="shell">
@@ -42,6 +47,18 @@
               <div>
                 <h2>당근성 수비대</h2>
                 <p>토끼 부대를 배치하고 몬스터의 20번 침공을 막아요.</p>
+              </div>
+              <span class="primary-button">게임 열기</span>
+            </div>
+          </a>
+        </li>
+        <li>
+          <a class="game-link" href="./games/school-days/index.html">
+            <img class="home-meadow game-cover" src="./games/school-days/cover.jpg" width="768" height="512" alt="">
+            <div class="game-link-copy">
+              <div>
+                <h2>몽이의 첫 학교생활</h2>
+                <p>몽이와 학교를 걸어 다니며 친구를 만나고 네 장의 스티커를 모아요.</p>
               </div>
               <span class="primary-button">게임 열기</span>
             </div>

@@ -1,0 +1,39 @@
+name: Verify games
+
+on:
+  pull_request:
+  workflow_call:
+    inputs:
+      upload-pages:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run verify
+      - name: Save browser failure traces
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: browser-failure
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload verified Pages build
+        if: inputs.upload-pages
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist

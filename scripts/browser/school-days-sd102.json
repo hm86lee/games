@@ -1,0 +1,52 @@
+{
+  "current": {
+    "schemaVersion": 1,
+    "revision": 24,
+    "data": {
+      "player": {
+        "room": "hall",
+        "x": 0.1133333333333329,
+        "z": 1.7399999999999987,
+        "angle": 0
+      },
+      "items": {
+        "bag": "destination",
+        "book": "destination",
+        "tray": "destination"
+      },
+      "greeted": true,
+      "libraryStamped": true,
+      "restroomRead": true,
+      "recess": "complete",
+      "stickers": [
+        "SD1"
+      ],
+      "stage": 2
+    }
+  },
+  "previous": {
+    "schemaVersion": 1,
+    "revision": 23,
+    "data": {
+      "player": {
+        "room": "hall",
+        "x": -3.8766666666666696,
+        "z": -2.44,
+        "angle": 0
+      },
+      "items": {
+        "bag": "destination",
+        "book": "destination",
+        "tray": "destination"
+      },
+      "greeted": true,
+      "libraryStamped": true,
+      "restroomRead": true,
+      "recess": "complete",
+      "stickers": [
+        "SD1"
+      ],
+      "stage": 1
+    }
+  }
+}

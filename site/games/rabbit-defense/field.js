@@ -11,6 +11,12 @@
     ctx.fill();
   }
 
+  function rotateAround(ctx, x, y, angle) {
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.translate(-x, -y);
+  }
+
   function polygon(ctx, points, color) {
     ctx.beginPath();
     points.forEach(([x, y], index) => {
@@ -60,7 +66,9 @@
     ctx.fillText(text, x, y + 20);
   }
 
-  function drawGate(ctx) {
+  function drawGate(ctx, portrait) {
+    ctx.save();
+    if (portrait) rotateAround(ctx, 859, 257, -Math.PI / 2);
     ellipse(ctx, 859, 259, 35, 29, '#24463899');
     ctx.strokeStyle = '#49534a';
     ctx.lineWidth = 25;
@@ -75,14 +83,15 @@
     ctx.stroke();
     polygon(ctx, [[857, 237], [866, 250], [857, 272], [849, 250]], '#ffc363');
     polygon(ctx, [[857, 237], [866, 250], [857, 272]], '#ed8e4d');
-    sign(ctx, '당근성', 853, 295);
+    sign(ctx, '당근성', 853, portrait ? 183 : 295);
+    ctx.restore();
   }
 
-  function drawTerrain(ctx) {
+  function drawTerrain(ctx, portrait) {
     const ground = ctx.createLinearGradient(0, 0, width, height);
-    ground.addColorStop(0, '#416f51');
-    ground.addColorStop(.55, '#4e7959');
-    ground.addColorStop(1, '#345a48');
+    ground.addColorStop(0, '#486b45');
+    ground.addColorStop(.55, '#4f7852');
+    ground.addColorStop(1, '#254e49');
     ctx.fillStyle = ground;
     ctx.fillRect(0, 0, width, height);
     ellipse(ctx, 229, 270, 205, 99, '#7b9b5e24', -.25);
@@ -104,7 +113,7 @@
     route.forEach(([x, y], index) => index ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-    for (const [lineWidth, color] of [[65, '#2c533c'], [58, '#9a7b55'], [48, '#b6996f'], [38, '#c3a477']]) {
+    for (const [lineWidth, color] of [[69, '#1d473a'], [62, '#ab8152'], [49, '#caa16b'], [35, '#d8ae75']]) {
       ctx.lineWidth = lineWidth;
       ctx.strokeStyle = color;
       ctx.stroke();
@@ -124,14 +133,25 @@
       [748, 482, 33], [806, 466, 52], [850, 435, 39], [883, 469, 53], [882, 387, 35],
       [503, 329, 34], [528, 353, 34], [313, 299, 31], [46, 228, 29], [702, 198, 27],
     ];
-    forest.sort((a, b) => a[1] - b[1]).forEach(([x, y, size], index) => tree(ctx, x, y, size, index % 3 === 0));
+    const depth = portrait ? 0 : 1;
+    forest.sort((a, b) => a[depth] - b[depth]).forEach(([x, y, size], index) => {
+      ctx.save();
+      if (portrait) rotateAround(ctx, x, y, -Math.PI / 2);
+      tree(ctx, x, y, size, index % 3 === 0);
+      ctx.restore();
+    });
     [[212, 70, 19], [116, 250, 18], [304, 180, 26], [287, 324, 17], [447, 89, 21],
       [535, 228, 17], [448, 320, 20], [552, 413, 15], [621, 442, 17], [708, 132, 16],
       [809, 357, 21], [764, 414, 15], [195, 446, 24], [416, 474, 15],
     ].forEach(([x, y, size]) => rock(ctx, x, y, size));
 
     [[68, 108], [133, 208], [331, 423], [424, 186], [550, 111], [637, 232], [705, 322], [789, 219]]
-      .forEach(([x, y]) => lantern(ctx, x, y));
+      .forEach(([x, y]) => {
+        ctx.save();
+        if (portrait) rotateAround(ctx, x, y, -Math.PI / 2);
+        lantern(ctx, x, y);
+        ctx.restore();
+      });
     for (const [x, y] of pads) ellipse(ctx, x, y + 8, 26, 19, '#a0ab7542');
     [[47, 164], [172, 280], [268, 368], [377, 266], [477, 150], [598, 253], [681, 365], [746, 309], [808, 257]]
       .forEach(([x, y], index) => {
@@ -142,20 +162,34 @@
         polygon(ctx, [[-8, -8], [1, 0], [-8, 8], [-2, 8], [7, 0], [-2, -8]], '#836740aa');
         ctx.restore();
       });
+    ctx.save();
+    if (portrait) rotateAround(ctx, 48, 199, -Math.PI / 2);
     sign(ctx, '입구', 48, 185);
-    drawGate(ctx);
+    ctx.restore();
+    drawGate(ctx, portrait);
+
+    const shade = ctx.createRadialGradient(width / 2, height / 2, 200, width / 2, height / 2, 545);
+    shade.addColorStop(0, '#102d2300');
+    shade.addColorStop(1, '#102d236d');
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, width, height);
   }
 
-  function drawEnemy(ctx, enemy) {
+  function drawEnemy(ctx, enemy, portrait, reduceMotion) {
     const { x, y, kind } = enemy;
-    const size = { slime: 11, runner: 9, tank: 14, boss: 19 }[kind];
+    const size = { slime: 13, runner: 11, tank: 16, boss: 25 }[kind];
     const color = enemies[kind].color;
+    ctx.save();
+    if (portrait) rotateAround(ctx, x, y, -Math.PI / 2);
     ellipse(ctx, x + 2, y + size * .67, size * 1.1, size * .34, '#47304a60');
+    if (!reduceMotion) ctx.translate(0, -Math.abs(Math.sin(enemy.distance * .085)) * 3.5);
+    if (kind === 'boss') ellipse(ctx, x, y, size * 1.35, size * 1.1, '#ffc47962');
     if (kind === 'runner') {
       polygon(ctx, [[x - 1.6 * size, y - size * .8], [x, y - size * .1], [x, y + size * .6]], '#ffdf95');
     }
     ellipse(ctx, x, y, size * 1.12, size * .93, '#503f57');
     ellipse(ctx, x, y - 1, size, size * .82, color);
+    ellipse(ctx, x - size * .31, y - size * .4, size * .28, size * .12, '#fff8db8c', -.25);
     if (kind === 'tank' || kind === 'boss') {
       polygon(ctx, [[x - size, y - 3], [x - size * .7, y - size * 1.12], [x - size * .27, y - size * .76], [x + size * .34, y - size * .8], [x + size * .76, y - size * 1.16], [x + size, y - 2]], color);
     }
@@ -166,9 +200,10 @@
     ctx.fillRect(x - barWidth / 2, y - size - 7, barWidth, 3.5);
     ctx.fillStyle = enemy.slowFor > 0 ? '#d9bdff' : '#f7e88d';
     ctx.fillRect(x - barWidth / 2, y - size - 7, barWidth * enemy.hp / enemy.maxHp, 3.5);
+    ctx.restore();
   }
 
-  function drawBattle(ctx, run, preview, reduceMotion) {
+  function drawBattle(ctx, run, preview, reduceMotion, portrait) {
     ctx.clearRect(0, 0, width, height);
     if (preview) {
       const [x, y] = pads[preview.pad];
@@ -182,20 +217,27 @@
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    run.enemies.forEach((enemy) => drawEnemy(ctx, enemy));
+    run.enemies.forEach((enemy) => drawEnemy(ctx, enemy, portrait, reduceMotion));
     if (reduceMotion) return;
     for (const effect of run.effects) {
       const { x, y, targetX, targetY, splash, color, time } = effect;
-      ctx.globalAlpha = Math.min(1, time * 3.7);
+      const progress = 1 - time / game.attackEffectDuration;
+      const travel = Math.min(1, progress * 2.6);
+      const leaderX = x + (targetX - x) * travel;
+      const leaderY = y + (targetY - y) * travel;
+      const tail = Math.max(0, travel - .22);
+      ctx.globalAlpha = Math.min(1, time * 6);
       ctx.strokeStyle = color;
       ctx.lineWidth = splash ? 3 : 2;
       ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(targetX, targetY);
+      ctx.moveTo(x + (targetX - x) * tail, y + (targetY - y) * tail);
+      ctx.lineTo(leaderX, leaderY);
       ctx.stroke();
-      if (splash) {
+      ellipse(ctx, leaderX, leaderY, splash ? 5 : 3, splash ? 5 : 3, '#fff4d3');
+      if (travel === 1) {
+        ctx.globalAlpha *= .6;
         ctx.beginPath();
-        ctx.arc(targetX, targetY, splash * (1 - time * 2.2), 0, Math.PI * 2);
+        ctx.arc(targetX, targetY, (splash || 12) * progress, 0, Math.PI * 2);
         ctx.stroke();
       }
     }

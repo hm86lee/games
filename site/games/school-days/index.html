@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#18352d">
+  <title>몽이의 첫 학교생활</title>
+  <link rel="stylesheet" href="./school.css">
+  <link rel="manifest" href="./school-days.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <script defer src="../../assets/install.js"></script>
+</head>
+<body>
+  <main class="game">
+    <header class="masthead">
+      <a class="home" href="../../index.html" aria-label="작은 놀이터">⌂</a>
+      <h1>몽이의 첫 학교생활</h1>
+      <button id="open-map" type="button" aria-haspopup="dialog" disabled>지도</button>
+      <button id="open-diary" type="button" aria-haspopup="dialog" disabled>일기</button>
+      <button id="open-settings" type="button" aria-label="설정" aria-haspopup="dialog">⚙</button>
+    </header>
+    <section class="goal" aria-label="현재 목표">
+      <span id="room">교실</span>
+      <h2 id="goal">다온 선생님께 인사하기</h2>
+      <button id="hint" type="button" aria-pressed="false">힌트</button>
+    </section>
+    <section class="stage" aria-label="3D 학교">
+      <canvas id="school" tabindex="-1" aria-label="몽이가 있는 3D 학교"></canvas>
+      <p id="status" role="status">학교를 여는 중이에요.</p>
+      <div id="unavailable" hidden>
+        <p id="error-message"></p>
+        <button id="retry" type="button">다시 열기</button>
+        <a href="../../index.html">작은 놀이터</a>
+      </div>
+    </section>
+    <section class="controls" aria-label="몽이 조작">
+      <div class="pad" aria-label="이동">
+        <button type="button" data-move="up" aria-label="위로 이동">▲</button>
+        <button type="button" data-move="left" aria-label="왼쪽으로 이동">◀</button>
+        <button type="button" data-move="down" aria-label="아래로 이동">▼</button>
+        <button type="button" data-move="right" aria-label="오른쪽으로 이동">▶</button>
+      </div>
+      <div class="interaction">
+        <button id="action" type="button" aria-keyshortcuts="Enter" disabled>
+          <small id="target-name">가까운 대상 없음</small>
+          <span id="action-name">다가가기</span>
+        </button>
+        <button id="switch" type="button" aria-keyshortcuts="Q" hidden>대상 바꾸기</button>
+        <p class="keys">이동 방향키 / WASD · 행동 Enter · 대상 Q</p>
+      </div>
+    </section>
+  </main>
+  <dialog id="map" aria-labelledby="map-title">
+    <div class="panel-header">
+      <h2 id="map-title">학교 지도</h2>
+      <form method="dialog"><button type="submit">닫기</button></form>
+    </div>
+    <p id="map-here"></p>
+    <div class="map-rooms">
+      <button type="button" data-route="classroom"><span aria-hidden="true"></span>교실</button>
+      <button type="button" data-route="library"><span aria-hidden="true"></span>도서관</button>
+      <button type="button" data-route="restroom"><span aria-hidden="true"></span>화장실</button>
+      <span class="map-hall">복도</span>
+      <button type="button" data-route="cafeteria"><span aria-hidden="true"></span>급식실</button>
+      <span class="map-exit">현관</span>
+      <button type="button" data-route="playground"><span aria-hidden="true"></span>운동장</button>
+    </div>
+    <p>장소를 고르면 바닥에 발자국이 나타나요.</p>
+  </dialog>
+  <dialog id="diary" aria-labelledby="diary-title">
+    <div class="panel-header">
+      <h2 id="diary-title">몽이의 일기</h2>
+      <form method="dialog"><button type="submit">닫기</button></form>
+    </div>
+    <ul id="diary-entries"></ul>
+    <p id="diary-empty">교실에서 첫 일과를 시작해요.</p>
+    <div class="diary-route" id="tray-record" aria-label="급식실 동선" hidden>
+      <span>🍽 식판 선반</span><span class="line" aria-hidden="true"></span><span>반납대</span>
+    </div>
+    <div class="diary-route" id="restroom-record" aria-label="화장실 위치" hidden>
+      <span>복도</span><span class="line" aria-hidden="true"></span><span>🚰 화장실 입구</span>
+    </div>
+    <p id="sticker-count"></p>
+    <section id="replay-chapters" hidden>
+      <h3>이전 장 다시 체험하기</h3>
+      <button type="button" data-chapter="1">1장 · 첫 학교생활</button>
+      <button type="button" data-chapter="2">2장 · 급식</button>
+      <button type="button" data-chapter="3">3장 · 나도 할 수 있어</button>
+    </section>
+    <button id="end-replay" type="button" hidden>최신 진행으로 돌아가기</button>
+  </dialog>
+  <dialog id="conversation" aria-labelledby="conversation-title">
+    <div class="panel-header">
+      <h2 id="conversation-title">친구의 제안</h2>
+      <form method="dialog"><button type="submit">계속하기</button></form>
+    </div>
+    <p id="conversation-text"></p>
+  </dialog>
+  <dialog id="settings" aria-labelledby="settings-title">
+    <div class="panel-header">
+      <h2 id="settings-title">설정</h2>
+      <form method="dialog"><button type="submit">닫기</button></form>
+    </div>
+    <label class="setting">글자 크기
+      <select id="text-size">
+        <option value="1">100%</option>
+        <option value="1.5">150%</option>
+        <option value="2">200%</option>
+      </select>
+    </label>
+    <label class="setting"><input id="reduce-motion" type="checkbox"> 움직임 줄이기</label>
+    <section class="install-settings" aria-label="설치 및 오프라인">
+      <button id="install-app" type="button" hidden>학교생활 설치</button>
+      <p id="install-help" hidden>Safari에서는 공유 메뉴의 ‘홈 화면에 추가’를 선택해요. 다른 브라우저에서는 메뉴의 설치 또는 홈 화면 추가를 찾아봐요.</p>
+      <p id="offline-state" role="status">오프라인 기능을 확인하는 중이에요.</p>
+      <progress id="offline-progress" aria-label="학교 전체 다운로드" hidden></progress>
+      <button id="offline-download" type="button" disabled>학교 전체 오프라인 저장</button>
+      <button id="offline-cancel" type="button" hidden>다운로드 취소</button>
+      <button id="school-update" type="button" hidden>저장하고 업데이트</button>
+      <p id="school-update-status" role="status" hidden></p>
+    </section>
+  </dialog>
+  <dialog id="ending" aria-labelledby="ending-title">
+    <div class="panel-header">
+      <h2 id="ending-title">몽이의 성장 일기</h2>
+      <form method="dialog"><button type="submit">계속 둘러보기</button></form>
+    </div>
+    <ol class="ending-stickers">
+      <li>🎒 첫 학교생활</li>
+      <li>🍽 급식 스티커</li>
+      <li>🫧 스스로 하고 도움도 청해요</li>
+      <li>🎨 같이 놀자</li>
+    </ol>
+    <p id="ending-play"></p>
+    <button id="ending-diary" type="button">일기 읽기</button>
+  </dialog>
+  <dialog id="storage" aria-labelledby="storage-title">
+    <div class="panel-header"><h2 id="storage-title">이어 하기</h2></div>
+    <p id="save-message"></p>
+    <div class="storage-actions">
+      <button id="retry-save" type="button">다시 불러오기</button>
+      <button id="reset-save" type="button" hidden>새로 시작하기</button>
+      <a href="../../index.html">작은 놀이터</a>
+    </div>
+  </dialog>
+  <script type="module" src="./game.mjs"></script>
+</body>
+</html>

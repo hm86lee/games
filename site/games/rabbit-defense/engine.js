@@ -3,6 +3,7 @@
 
   const game = globalThis.RabbitDefense;
   const { route, pads, units, enemies, waves, maxLives, startingCoins } = game;
+  const attackEffectDuration = .34;
   const segments = [];
   let routeLength = 0;
 
@@ -148,7 +149,7 @@
       }
       if (enemy.hp <= 0) run.coins += enemies[enemy.kind].reward;
     }
-    run.effects.push({ x, y, targetX: target.x, targetY: target.y, color: unit.color, splash, time: .32 });
+    run.effects.push({ kind: tower.kind, x, y, targetX: target.x, targetY: target.y, color: unit.color, splash, time: attackEffectDuration });
     tower.cooldown = delay;
   }
 
@@ -222,6 +223,6 @@
   }
 
   Object.assign(game, {
-    openRun, stats, canEdit, place, upgrade, refund, canSell, sell, startWave, tick, snapshot, validCheckpoint,
+    openRun, stats, canEdit, place, upgrade, refund, canSell, sell, startWave, tick, snapshot, validCheckpoint, attackEffectDuration,
   });
 })();

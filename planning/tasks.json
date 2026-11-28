@@ -1,0 +1,130 @@
+[
+  {
+    "id": "TD-101",
+    "title": "당근성 수비대 모바일 출시 후보 구현",
+    "state": "done",
+    "kind": "code",
+    "dependsOn": [],
+    "scope": ["site/", "scripts/", "docs/", ".github/workflows/"],
+    "acceptance": ["320px 터치 화면에서 배치·전투·이어서 하기 동작", "하위 경로의 빌드에서 두 게임 오프라인 실행", "20단계 결정론 시뮬레이션 통과"],
+    "evidence": "docs/mobile-release.md"
+  },
+  {
+    "id": "TD-102",
+    "title": "첫 배치를 안내하는 인게임 튜토리얼",
+    "state": "done",
+    "kind": "code",
+    "dependsOn": ["TD-101"],
+    "scope": ["site/games/rabbit-defense/", "scripts/browser/", "docs/rabbit-defense-requirements.md"],
+    "acceptance": ["새 전장에서 추천 배치 한 곳과 시작 버튼을 순서대로 안내", "튜토리얼을 건너뛸 수 있고 저장에서 복원한 사용자는 바로 이어서 플레이", "터치와 키보드로 완료하고 브라우저 회귀 검증에 포함"],
+    "evidence": "scripts/browser/playground.spec.cjs"
+  },
+  {
+    "id": "TD-103",
+    "title": "실기기와 첫 플레이 관찰 기록",
+    "state": "open",
+    "kind": "manual",
+    "dependsOn": ["TD-102"],
+    "scope": ["docs/mobile-release.md"],
+    "acceptance": ["iOS Safari와 Android Chrome에서 설치·오프라인·회전·복구 확인", "PRD의 첫 배치 시간과 3단계·20단계 도달을 기록", "재현 가능한 플레이 관찰 결과와 조정 후보를 남김"]
+  },
+  {
+    "id": "TD-104",
+    "title": "플레이테스트 기반 20단계 난이도 조정",
+    "state": "open",
+    "kind": "code",
+    "dependsOn": ["TD-103"],
+    "scope": ["site/games/rabbit-defense/data.js", "scripts/rabbit-defense.test.cjs", "docs/"],
+    "acceptance": ["기록에서 확인한 이탈 구간과 변경 이유를 연결", "다른 배치 순서 두 가지로 20단계 완주", "기존 진행 저장을 불러오고 20단계 자동 테스트 통과"]
+  },
+  {
+    "id": "RG-101",
+    "title": "토끼 정원 모바일 상호작용 개선",
+    "state": "open",
+    "kind": "code",
+    "dependsOn": ["TD-101"],
+    "scope": ["site/games/rabbit-garden/", "scripts/browser/", "docs/"],
+    "acceptance": ["320px에서 토끼 고르기와 한 주의 활동·선택 완료", "선택 결과에 모션 감소를 지원하는 시각 피드백 추가", "기존 저장과 발견한 결말 복원을 브라우저에서 검증"]
+  },
+  {
+    "id": "SD-101",
+    "title": "학교생활 Three.js 3D 교실 시제품",
+    "state": "open",
+    "kind": "code",
+    "dependsOn": [],
+    "scope": ["site/games/school-days/", "scripts/release.cjs", "scripts/preview.cjs", "scripts/browser/", "package.json", "package-lock.json", "docs/school-days/"],
+    "acceptance": ["docs/school-days/07-technical-design.md에 따라 Three.js 버전을 고정하고 WebGL 2 3인칭 카메라와 벽·책상 충돌 확인", "320px 터치와 키보드에서 몽이를 직접 움직여 다온 선생님에게 인사하고 가방을 들어 운반한 뒤 책상에 걸기", "대상과 멀거나 벽에 가린 상태의 동작을 무효화하고 같은 정적 빌드가 하위 경로에서 로딩되며 전체 크기를 출력"]
+  },
+  {
+    "id": "SD-102",
+    "title": "학교 지도·저장과 1단계 학교 적응",
+    "state": "open",
+    "kind": "code",
+    "dependsOn": ["SD-101"],
+    "scope": ["site/games/school-days/", "scripts/school-days.test.cjs", "scripts/browser/", "package.json", "docs/school-days/"],
+    "acceptance": ["docs/school-days/03-first-days.md의 필수 3개·선택 2개를 도착과 월드 동작으로 완료", "다섯 3D 공간의 지도 안내를 따라 복도에서 각 문을 직접 통과하고 손에 든 물건을 지정된 위치에 놓기", "행동 체크포인트와 소품 위치 이어 하기, 다중 탭과 손상 저장 복구, 스티커 중복 방지 검증"]
+  },
+  {
+    "id": "SD-103",
+    "title": "2단계 세면대와 식판 운반·반납",
+    "state": "open",
+    "kind": "code",
+    "dependsOn": ["SD-102"],
+    "scope": ["site/games/school-days/", "scripts/school-days.test.cjs", "scripts/browser/", "docs/school-days/"],
+    "acceptance": ["docs/school-days/04-school-lunch.md의 필수 3개·선택 2개를 3D 설비와 소품 조작으로 완료", "수도·비누 조작, 배식과 운반·시식·반납을 구현하고 두 식판을 시식 없이도 직접 반납", "두 번째 식사 중 다시 열면 앞 식판의 반납과 현재 식판 위치 복원"]
+  },
+  {
+    "id": "SD-104",
+    "title": "3단계 화장실 동선과 도움 요청",
+    "state": "open",
+    "kind": "code",
+    "dependsOn": ["SD-103"],
+    "scope": ["site/games/school-days/", "scripts/school-days.test.cjs", "scripts/browser/", "docs/school-days/"],
+    "acceptance": ["docs/school-days/05-restroom.md의 필수 3개·선택 2개를 실제 방문과 설비 사용으로 완료", "사용 중 문에서 빈 칸까지 직접 걸어가 손잡이 조작과 손 씻기 수행, 닫힌 문 바깥에서 장면 유지", "혼자 또는 NPC를 따라 걸어 교실로 돌아오면 같은 스티커 지급"]
+  },
+  {
+    "id": "SD-105",
+    "title": "4단계 친구 사귀기와 성장 일기 엔딩",
+    "state": "open",
+    "kind": "code",
+    "dependsOn": ["SD-104"],
+    "scope": ["site/games/school-days/", "scripts/school-days.test.cjs", "scripts/browser/", "docs/school-days/"],
+    "acceptance": ["docs/school-days/06-making-friends.md의 필수 3개·선택 2개를 NPC와 물건의 월드 동작으로 완료", "공을 집어 옮겨 친구에게 굴리기와 분필을 옮겨 함께 그리기에서 두 캐릭터의 차례를 마쳐 엔딩 확인", "이전 장을 다시 열어도 최신 진행과 스티커가 유지되고 새로 끝낸 선택 이벤트가 일기에 기록"]
+  },
+  {
+    "id": "SD-106",
+    "title": "학교생활 3D 모델·모바일·접근성 마무리",
+    "state": "open",
+    "kind": "code",
+    "dependsOn": ["SD-105"],
+    "scope": ["site/games/school-days/", "scripts/browser/", "docs/school-days/"],
+    "acceptance": ["몽이와 NPC의 사람 디자인을 바탕으로 3D 모델·동작을 다섯 공간에 적용", "320px 터치와 키보드 각각으로 직접 걷기와 물건 조작으로 엔딩 완료", "회전, 글자 크기 200%, 모션 감소, 충돌·가림·입력 해제를 검수하고 보급형 휴대폰의 로딩과 프레임 시간 기록"]
+  },
+  {
+    "id": "SD-107",
+    "title": "학교생활 PWA 설치·오프라인 패키지",
+    "state": "open",
+    "kind": "code",
+    "dependsOn": ["SD-106"],
+    "scope": ["site/games/school-days/", "site/assets/install.js", "site/sw.js", "scripts/release.cjs", "scripts/preview.cjs", "scripts/browser/", "docs/school-days/"],
+    "acceptance": ["게임 매니페스트와 공용 서비스 워커를 HTTPS와 하위 경로에서 확인", "3D 모델과 텍스처까지 포함한 전체 다운로드를 마친 뒤 네트워크를 끊고 시작 주소, 네 단계·선택 이벤트를 검증", "다운로드 실패 복구, 버전 업데이트 후 이어 하기 및 기존 두 게임 오프라인 실행 확인"]
+  },
+  {
+    "id": "SD-108",
+    "title": "학교생활 실기기와 첫 플레이 관찰",
+    "state": "open",
+    "kind": "manual",
+    "dependsOn": ["SD-107"],
+    "scope": ["docs/school-days/"],
+    "acceptance": ["docs/school-days/08-delivery-and-qa.md에 따라 iOS Safari와 Android Chrome에서 설치·오프라인·회전·업데이트 확인", "첫 퀘스트 완료 시간과 막힌 지점, 수정 후 재검 결과를 기록", "진행을 막거나 저장을 잃는 문제의 수정과 재검증을 확인"]
+  },
+  {
+    "id": "SD-109",
+    "title": "작은 놀이터 홈에 학교생활 공개 준비",
+    "state": "open",
+    "kind": "code",
+    "dependsOn": ["SD-108"],
+    "scope": ["site/index.html", "scripts/browser/", "README.md", "docs/school-days/"],
+    "acceptance": ["놀이터 홈의 게임 링크와 게임에서 홈으로 돌아오는 경로를 확인", "npm run verify 산출물로 대상 HTTPS 주소의 게임과 PWA 시작 경로를 확인할 수 있게 검수 절차 기록", "배포 크기를 기록하고 필요 시 동일 dist/를 AWS에서 검증하는 조건을 명시"]
+  }
+]

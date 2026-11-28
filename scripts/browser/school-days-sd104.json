@@ -1,0 +1,117 @@
+{
+  "current": {
+    "schemaVersion": 3,
+    "revision": 103,
+    "data": {
+      "player": {
+        "room": "classroom",
+        "x": 2.55,
+        "z": 2.18,
+        "angle": 3.141592653589793
+      },
+      "items": {
+        "bag": "destination",
+        "book": "destination",
+        "tray": "destination"
+      },
+      "greeted": true,
+      "libraryStamped": true,
+      "restroomRead": true,
+      "recess": "complete",
+      "stickers": [
+        "SD1",
+        "SD2",
+        "SD3"
+      ],
+      "stage": 3,
+      "lunch": {
+        "hands": "clean",
+        "meals": [
+          {
+            "state": "returned",
+            "tasted": [
+              0,
+              1
+            ],
+            "asked": false
+          },
+          {
+            "state": "returned",
+            "tasted": [
+              1
+            ],
+            "asked": true
+          }
+        ],
+        "book": "open",
+        "walk": 3,
+        "outing": "trail",
+        "seat": null
+      },
+      "restroom": {
+        "phase": "complete",
+        "hands": "clean",
+        "book": "start",
+        "sinkSign": "ready",
+        "seated": true
+      }
+    }
+  },
+  "previous": {
+    "schemaVersion": 3,
+    "revision": 102,
+    "data": {
+      "player": {
+        "room": "classroom",
+        "x": 0.013333333333327424,
+        "z": 5.4399999999999995,
+        "angle": 3.141592653589793
+      },
+      "items": {
+        "bag": "destination",
+        "book": "destination",
+        "tray": "destination"
+      },
+      "greeted": true,
+      "libraryStamped": true,
+      "restroomRead": true,
+      "recess": "complete",
+      "stickers": [
+        "SD1",
+        "SD2"
+      ],
+      "stage": 3,
+      "lunch": {
+        "hands": "clean",
+        "meals": [
+          {
+            "state": "returned",
+            "tasted": [
+              0,
+              1
+            ],
+            "asked": false
+          },
+          {
+            "state": "returned",
+            "tasted": [
+              1
+            ],
+            "asked": true
+          }
+        ],
+        "book": "open",
+        "walk": 3,
+        "outing": "trail",
+        "seat": null
+      },
+      "restroom": {
+        "phase": "return",
+        "hands": "clean",
+        "book": "start",
+        "sinkSign": "ready",
+        "seated": false
+      }
+    }
+  }
+}

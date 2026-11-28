@@ -12,10 +12,10 @@
   ];
 
   const units = {
-    archer: { name: '토끼궁수', role: '빠른 단일 공격', icon: '↗', color: '#9fdb9a', cost: 55, damage: 12, delay: .58, range: 128, splash: 0, unlock: 1, description: '한 마리씩 빠르게 공격해 달리는 몬스터를 막아요.' },
-    cannon: { name: '토끼포병', role: '작은 범위 공격', icon: '✹', color: '#ffb87c', cost: 95, damage: 34, delay: 1.5, range: 142, splash: 59, unlock: 3, description: '도토리탄이 터지면서 가까이 모인 몬스터를 함께 공격해요.' },
-    mage: { name: '토끼마법사', role: '넓은 범위 · 감속', icon: '✧', color: '#d7b8ff', cost: 140, damage: 34, delay: 1.75, range: 160, splash: 91, slow: .66, unlock: 6, description: '넓은 별빛 마법으로 몬스터 무리를 1.4초 동안 느리게 만들어요.' },
-    princess: { name: '토끼공주', role: '최강의 왕실 공격', icon: '♛', color: '#ffdf87', cost: 225, damage: 110, delay: 1.25, range: 182, splash: 72, limit: 1, unlock: 10, description: '높은 위력과 긴 사정거리를 지녔어요. 전장에 한 명만 배치할 수 있어요.' },
+    archer: { name: '토끼궁수', role: '빠른 단일 공격', color: '#9fdb9a', cost: 55, damage: 12, delay: .58, range: 128, splash: 0, unlock: 1, description: '한 마리씩 빠르게 공격해 달리는 몬스터를 막아요.' },
+    cannon: { name: '토끼포병', role: '작은 범위 공격', color: '#ffb87c', cost: 95, damage: 34, delay: 1.5, range: 142, splash: 59, unlock: 3, description: '도토리탄이 터지면서 가까이 모인 몬스터를 함께 공격해요.' },
+    mage: { name: '토끼마법사', role: '넓은 범위 · 감속', color: '#d7b8ff', cost: 140, damage: 34, delay: 1.75, range: 160, splash: 91, slow: .66, unlock: 6, description: '넓은 별빛 마법으로 몬스터 무리를 1.4초 동안 느리게 만들어요.' },
+    princess: { name: '토끼공주', role: '최강의 왕실 공격', color: '#ffdf87', cost: 225, damage: 110, delay: 1.25, range: 182, splash: 72, limit: 1, unlock: 10, description: '높은 위력과 긴 사정거리를 지녔어요. 전장에 한 명만 배치할 수 있어요.' },
   };
 
   const enemies = {
