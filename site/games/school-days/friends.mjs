@@ -232,6 +232,13 @@ export function friendPose(world, key) {
   return { point: arrived ? paths[key].at(-1) : paths[key][0], angle: seated ? 0 : 0.3, seated };
 }
 
+export function playFriendPose(friends, game) {
+  if (game === 'ball') return friends.game === game && friends.playBall !== 'hand'
+    ? { point: [-3.4, -3.83], angle: 0 } : { point: friendTarget.playBori.point, angle: -0.35 };
+  return friends.game === game && friends.playChalk !== 'hand'
+    ? { point: [4.37, 1.35], angle: 0.8 } : { point: friendTarget.playGureum.point };
+}
+
 export function friendsGoal(world) {
   const f = world.friends;
   if (f.seat) return next('준비되면 자리에서 일어나기', f.seat);

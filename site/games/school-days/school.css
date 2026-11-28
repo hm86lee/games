@@ -19,6 +19,7 @@ button:disabled { cursor: default; }
   padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
     max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   gap: 7px;
 }
@@ -102,7 +103,7 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   gap: 10px;
   padding: 0 4px;
 }
-.move-help { min-width: 0; font-size: calc(.875rem * var(--text-factor)); word-break: keep-all; }
+.move-help { min-width: 0; font-size: calc(.875rem * var(--text-factor)); word-break: keep-all; overflow-wrap: anywhere; }
 .move-help p { margin: 0; }
 .move-help .keys { margin-top: 4px; font-size: calc(.75rem * var(--text-factor)); }
 #switch, #retry {
@@ -163,6 +164,7 @@ dialog p:last-child { margin-bottom: 0; }
 .map-rooms button[aria-current="location"] { background: #f5bfd4; border-color: #bd7492; }
 .map-hall, .map-exit { place-self: stretch; display: grid; align-items: center; padding: 6px; outline: 1px dashed #acb8a5; border-radius: 10px; }
 .map-hall { grid-column: 1 / -1; }
+.map-exit { grid-column: 2; }
 .map-hall[aria-current="location"] { background: #f9dcab; }
 #diary-entries { padding-inline-start: 22px; line-height: 1.55; }
 #diary-entries:empty { display: none; }
@@ -189,6 +191,7 @@ dialog p:last-child { margin-bottom: 0; }
 .setting { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .setting select, .setting input { min-height: 44px; font: inherit; }
 .setting input { width: 24px; }
+#free-explore-help { margin: 0; }
 .install-settings { display: grid; gap: 8px; margin-top: 16px; }
 .install-settings p { margin: 0; }
 .install-settings progress { width: 100%; min-height: 14px; }
@@ -198,8 +201,8 @@ dialog p:last-child { margin-bottom: 0; }
 @media (orientation: landscape) and (max-height: 470px) {
   .game { grid-template-columns: 1fr minmax(146px, 24%); grid-template-rows: auto auto minmax(0, 1fr); }
   .masthead, .goal { grid-column: 1 / -1; }
-  .controls { flex-direction: column; justify-content: center; gap: 5px; padding: 0; }
-  .move-help { text-align: center; }
+  .controls { flex-direction: column; justify-content: center; gap: 5px; min-height: 0; padding: 0; }
+  .move-help { min-height: 0; overflow: auto; text-align: center; }
   .interaction { flex: none; width: 100%; }
 }
 html[data-large-text="2"] #status {

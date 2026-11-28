@@ -7,10 +7,11 @@ export function replayChapter(latest, stage) {
   const world = structuredClone(latest);
   Object.assign(world, { stage, replay: true, items: { ...world.items, tray: 'start' },
     player: { room: 'classroom', x: 0, z: 4.95, angle: Math.PI, moving: false },
-    restroomRead: false, stickers: latest.stickers.slice(0, stage - 1) });
+    restroomRead: false, stickers: latest.stickers.slice(0, stage - 1), npcChats: {} });
   delete world.friends;
   delete world.friendWalk;
   delete world.restroom;
+  delete world.resting;
   if (stage === 2) world.lunch = createLunch();
   else {
     Object.assign(world.lunch, { book: 'start', walk: 0, outing: 'ready', seat: null });
@@ -35,5 +36,10 @@ export function mergeDiary(latest, replay) {
   }
   if (replay.restroom?.book === 'open') merge(latest.restroom, 'book', 'open');
   if (replay.restroom?.sinkSign === 'found') merge(latest.restroom, 'sinkSign', 'found');
+  for (const id of replay.discoveries) {
+    if (latest.discoveries.includes(id)) continue;
+    latest.discoveries.push(id);
+    changed = true;
+  }
   return changed;
 }

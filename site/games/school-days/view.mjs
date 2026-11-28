@@ -1,9 +1,30 @@
 import * as THREE from './vendor/three.module.min.js';
 import { DOOR_HALF, doors, heldItem, itemPosition, itemState, LUNCH_TRAY_GRIP, obstacles, props, rooms } from './world.mjs';
-import { lunchProps, mealIndex, menus, QUEUE_WAIT, seatedAt, trail, trayIds } from './lunch.mjs';
+import { lunchProps, mealIndex, menus, QUEUE_WAIT, recessBoriPose, seatedAt, trail, trayIds } from './lunch.mjs';
 import { restroomPictures, restroomProps, restroomTargets, stallCenters, stallFront } from './restroom.mjs';
 import { ball, box, primitive } from './mesh.mjs';
-import { friendPose, friendProps, friendTarget } from './friends.mjs';
+import { friendPose, friendProps, friendTarget, playFriendPose } from './friends.mjs';
+import { explorationTargets } from './explore.mjs';
+
+const exploration = Object.fromEntries(explorationTargets.map((target) => [target.id, target]));
+const furnitureActions = {
+  book: ['restroomBook', 'friendBook'],
+  readingTable: ['restroomPages', 'friendTable'],
+  bench: ['lunchBench', 'friendBench'],
+};
+const placedItemActions = {
+  foodBook: { table: 'readingTable' },
+  restroomBook: { table: 'restroomPages' },
+  playBall: { line: 'ballLine' },
+  playChalk: { board: 'chalkBoard' },
+  lunchTray1: { ready: 'serve', table: 'lunchTable' },
+  lunchTray2: { ready: 'serve', table: 'lunchTable' },
+};
+
+function markTarget(object, ...ids) {
+  object.userData.actionTargets = ids[0] ? ids : undefined;
+  return object;
+}
 
 function label(parent, text, x, y, z, width = 1.05, height = 0.37, background = '#fff4de') {
   const canvas = document.createElement('canvas');
@@ -126,6 +147,15 @@ function furnitureLabels(parent, { x, z, d, type, label: name }) {
   }
 }
 
+function discoveryStand(parent, id, caption) {
+  const [x, z] = exploration[id].point;
+  const stand = markTarget(new THREE.Group(), id);
+  parent.add(stand);
+  box(stand, x, 0.57, z - 0.36, 0.09, 1.14, 0.09, 0xa78062);
+  box(stand, x, 1.15, z - 0.36, 1.44, 0.54, 0.07, 0xbc936f);
+  label(stand, caption, x, 1.15, z - 0.318, 1.4, 0.50, '#e3f4eb');
+}
+
 function doorways(parent, id) {
   const { depth } = rooms[id];
   const frontFrames = [];
@@ -164,13 +194,15 @@ function localDetails(parent, id, makePerson) {
   }
   if (id === 'library') {
     const librarian = makePerson(parent, 'yeoul');
+    markTarget(librarian.root, 'loan', 'chatYeoul');
     librarian.root.position.set(1.8, 0, -2.49);
-    label(parent, '여울 선생님', 1.8, 2.25, -2.49, 1.45);
+    label(librarian.root, '여울 선생님', 0, 2.25, 0, 1.45);
     const gureum = makePerson(parent, 'gureum');
+    markTarget(gureum.root, 'readGureum', 'chatGureum');
     gureum.root.position.set(-3.4, 0, -1.59);
     gureum.root.rotation.y = Math.PI / 8;
     label(gureum.root, '구름', 0, 1.89, 0, 0.72);
-    const stamp = new THREE.Group();
+    const stamp = markTarget(new THREE.Group(), 'loan');
     stamp.position.set(2.15, 1.02, -1.64);
     parent.add(stamp);
     ball(stamp, 0, 0.13, 0, 0.077, 0.07, 0.077, 0xb36183);
@@ -179,51 +211,67 @@ function localDetails(parent, id, makePerson) {
     seal.rotation.x = -Math.PI / 2;
     const reading = new THREE.Group();
     parent.add(reading);
-    floorLabel(reading, '읽는 탁자', 3.05, 0.50);
+    markTarget(floorLabel(reading, '읽는 탁자', 3.05, 0.50), 'readingTable', 'restroomPages', 'friendTable');
     const pages = openBook(reading, lunchProps.foodBook.open, ['🍳 달걀', '🥕 당근']);
     const restroomPages = openBook(reading, restroomProps.restroomBook.open,
       restroomPictures.map(({ icon, name }) => icon + ' ' + name), 0x589c98);
     restroomPages.scale.set(0.66, 1, 0.9);
+    const [cardX] = exploration.libraryShelf.point;
+    markTarget(label(parent, '책 추천 카드', cardX, 0.85, -2.46, 1.15, 0.28, '#ffe4a5'), 'libraryShelf');
     return { stamp, seal, stampArm: librarian.rightArm, reading, pages, restroomPages, gureum };
   }
   if (id === 'restroom') {
-    box(parent, 0, 0.55, 1.24, 0.09, 1.1, 0.09, 0x6c9893);
-    label(parent, '화장실 · 세면대', 0, 1.15, 1.30, 1.72, 0.51, '#d9efed');
-    const soap = box(parent, 3.31, 0.92, -1.23, 0.16, 0.22, 0.14, 0xdc86ab);
-    box(parent, 3.31, 1.045, -1.19, 0.09, 0.04, 0.16, 0xf6dce6);
-    box(parent, 3.72, 1.08, 0.44, 0.26, 0.43, 0.43, 0xddece6);
-    box(parent, 3.65, 0.89, 0.44, 0.15, 0.045, 0.24, 0x577d78);
+    discoveryStand(parent, 'washPictures', '🐰 손 씻기 그림판');
+    markTarget(box(parent, 0, 0.55, 1.24, 0.09, 1.1, 0.09, 0x6c9893), 'sign');
+    markTarget(label(parent, '화장실 · 세면대', 0, 1.15, 1.30, 1.72, 0.51, '#d9efed'), 'sign');
+    const soap = markTarget(new THREE.Group(), 'soap');
+    soap.position.y = 0.81;
+    parent.add(soap);
+    box(soap, 3.31, 0.11, -1.23, 0.16, 0.22, 0.14, 0xdc86ab);
+    box(soap, 3.31, 0.235, -1.19, 0.09, 0.04, 0.16, 0xf6dce6);
+    markTarget(box(parent, 3.72, 1.08, 0.44, 0.26, 0.43, 0.43, 0xddece6), 'dryer');
+    markTarget(box(parent, 3.65, 0.89, 0.44, 0.15, 0.045, 0.24, 0x577d78), 'dryer');
     const stallSigns = stallCenters.map((x, index) =>
-      label(parent, index ? '빈 칸' : '사용 중', x, 1.39, stallFront + 0.055, 1.15, 0.42, index ? '#d7f2cd' : '#f9d1c7'));
+      markTarget(label(parent, index ? '빈 칸' : '사용 중', x, 1.39, stallFront + 0.055, 1.15, 0.42,
+        index ? '#d7f2cd' : '#f9d1c7'), index ? 'freeStall' : 'busyStall'));
     const closedSign = label(parent, '문 닫힘', stallCenters[1], 1.39, stallFront + 0.057, 1.15, 0.42, '#f7e5bd');
-    return { soap, stallSigns, closedSign, water: box(parent, 2.58, 0.918, -1.35, 0.043, 0.18, 0.043, 0x8ad9eb) };
+    const water = markTarget(box(parent, 2.58, 0.918, -1.35, 0.043, 0.18, 0.043, 0x8ad9eb), 'tap');
+    return { soap, stallSigns, closedSign, water };
   }
   if (id === 'cafeteria') {
+    discoveryStand(parent, 'seasonalCard', '🥬 제철 채소 카드');
     const cook = makePerson(parent, 'haesol');
+    markTarget(cook.root, 'serve', 'ingredients', 'haesolHelp', 'chatHaesol');
     cook.root.position.set(-2, 0, -2.23);
-    label(parent, '해솔 선생님', -2, 2.29, -2.23, 1.35);
+    label(cook.root, '해솔 선생님', 0, 2.29, 0, 1.35);
     const lunch = new THREE.Group();
     parent.add(lunch);
-    const practiceLabel = label(parent, '연습 식판', -2, 0.55, -1.015, 1.15);
-    floorLabel(lunch, '줄 끝', -2, 0.35, 1.24, '#fbe0a6');
-    floorLabel(lunch, '반납대', 2, 0.84, 1.24, '#e4efda');
-    const lunchChair = chair(lunch, -2.25, 1.39, 0);
-    const menu = menus.map((dishes, index) => label(lunch, dishes.map(({ name }) => name).join(' · '),
-      -2.63, 1.19, -1.27, 1.68, 0.32, index ? '#e4efda' : '#fff4de'));
+    const practiceLabel = markTarget(label(parent, '연습 식판', -2, 0.55, -1.015, 1.15), 'tray');
+    markTarget(floorLabel(lunch, '줄 끝', -2, 0.35, 1.24, '#fbe0a6'), 'line');
+    markTarget(floorLabel(lunch, '반납대', 2, 0.84, 1.24, '#e4efda'), 'return');
+    const lunchChair = markTarget(chair(lunch, -2.25, 1.39, 0), 'lunchTable', 'friendEatSeat');
+    const menu = menus.map((dishes, index) => markTarget(label(lunch, dishes.map(({ name }) => name).join(' · '),
+      -2.63, 1.19, -1.27, 1.68, 0.32, index ? '#e4efda' : '#fff4de'), 'menu'));
     const danchu = makePerson(lunch, 'danchu');
+    markTarget(danchu.root, 'eatDanchu', 'chatDanchuLunch');
     label(danchu.root, '단추', 0, 1.91, 0, 0.72);
     return { lunch, menu, lunchChair, danchu, practiceLabel };
   }
   if (id === 'playground') {
-    box(parent, -3.4, 1.18, -2.4, 0.07, 2.36, 0.07, 0xdabad0);
-    box(parent, -3.03, 2.035, -2.4, 0.74, 0.39, 0.065, 0xe88b82);
+    const [flagX, flagZ] = exploration.yardFlag.point;
+    markTarget(box(parent, flagX, 1.18, flagZ, 0.07, 2.36, 0.07, 0xdabad0), 'yardFlag');
+    const yardFlag = markTarget(new THREE.Group(), 'yardFlag');
+    yardFlag.position.set(flagX, 2.035, flagZ);
+    parent.add(yardFlag);
+    box(yardFlag, 0.37, 0, 0, 0.74, 0.39, 0.065, 0xe88b82);
     const practiceBall = ball(parent, -2.58, 0.25, 0.3, 0.25, 0.25, 0.25, 0xeaa26c);
     const bori = makePerson(parent, 'bori');
+    markTarget(bori.root, 'bori', 'restroomBori', 'boriHelp', 'playBori', 'chatBori');
     bori.root.position.set(2.53, 0, 0.03);
     bori.root.rotation.y = -Math.PI / 8;
     label(bori.root, '보리', 0, 1.9, 0, 0.72);
     const flags = trail.map(([x, z], index) => {
-      const flag = new THREE.Group();
+      const flag = markTarget(new THREE.Group(), 'flag' + index);
       parent.add(flag);
       floorLabel(flag, '🚩', x, z, 0.57, '#f7dca0');
       if (index < trail.length - 1) {
@@ -232,16 +280,32 @@ function localDetails(parent, id, makePerson) {
       }
       return flag;
     });
-    return { bori, flags, practiceBall };
+    return { bori, flags, practiceBall, yardFlag };
+  }
+  if (id === 'infirmary') {
+    const nurse = makePerson(parent, 'narae');
+    const [x, z] = exploration.nurse.point;
+    nurse.root.position.set(x, 0, z);
+    markTarget(nurse.root, 'nurse');
+    label(nurse.root, '나래 선생님', 0, 1.92, 0, 1.32, 0.31, '#e3f4eb');
+    const bench = parent.getObjectByName('restBench');
+    label(bench, '휴식 벤치', -2.35, 0.70, 0.72, 1.12, 0.25, '#e3f4eb');
+    const chart = parent.getObjectByName('heightChart');
+    label(chart, '키 재는 판', 2.45, 2.3, -2.38, 0.95, 0.26, '#ffe7b5');
+    label(chart, '🐥', 2.54, 1.72, -2.38, 0.25, 0.25, '#ffe7b5');
+    const heightMark = box(chart, 2.45, 1.60, -2.36, 0.53, 0.045, 0.055, 0xe19857);
+    return { nurse, heightMark };
   }
   return {};
 }
 
 function classroom(parent, makePerson) {
   box(parent, 0, 1.68, -5.8, 4.4, 1.48, 0.15, 0xc38e5e);
-  box(parent, 0, 1.69, -5.71, 4.14, 1.22, 0.08, 0x2a5b4e);
-  label(parent, '1학년 교실', 0, 1.72, -5.65, 2.2, 0.64, '#e1edce');
+  markTarget(box(parent, 0, 1.69, -5.71, 4.14, 1.22, 0.08, 0x2a5b4e), 'friendEnding');
+  markTarget(label(parent, '1학년 교실', 0, 1.72, -5.65, 2.2, 0.64, '#e1edce'), 'friendEnding');
   box(parent, 0, 1, -5.6, 3.4, 0.1, 0.22, 0xffd6a7);
+  const [scheduleX] = exploration.classSchedule.point;
+  markTarget(label(parent, '교실 시간표', scheduleX, 1.43, -5.45, 1.45, 0.43, '#ffe0a0'), 'classSchedule');
   for (const x of [-3.65, 3.65]) {
     box(parent, x, 1.75, -5.76, 1.66, 1.31, 0.15, 0xffe5bd);
     box(parent, x, 1.75, -5.67, 1.42, 1.1, 0.075, 0x8dc6df);
@@ -251,9 +315,11 @@ function classroom(parent, makePerson) {
   const mat = box(parent, 0, 0.014, 4.86, 2.4, 0.026, 1.38, 0x89a987);
   mat.rotation.y = 0.012;
   const teacher = makePerson(parent, 'daon');
+    markTarget(teacher.root, 'daon', 'restroomHelp', 'friendIntro', 'chatDaon');
   teacher.root.position.set(0, 0, -3.7);
-  label(parent, '다온 선생님', 0, 2.22, -3.7, 1.52, 0.38);
+  label(teacher.root, '다온 선생님', 0, 2.22, 0, 1.52, 0.38);
   const danchu = makePerson(parent, 'danchu');
+    markTarget(danchu.root, 'friendHello', 'chatDanchu');
   danchu.root.position.set(-3.94, 0, -2.0);
   danchu.root.rotation.y = Math.PI / 7;
   label(danchu.root, '단추', 0, 1.89, 0, 0.72);
@@ -268,7 +334,11 @@ function friendDetails(root, id, makePerson) {
     label(actor.root, text, 0, 1.91, 0, 0.72);
     return actor;
   }
-  if (id === 'hall') return { group, signFriend: person('bori', '보리') };
+  if (id === 'hall') {
+    const signFriend = person('bori', '보리');
+    markTarget(signFriend.root, 'hallBori', 'chatBoriHall');
+    return { group, signFriend };
+  }
   if (id === 'classroom') {
     const [x, z] = friendTarget.friendInterest.point;
     box(group, x - 0.42, 0.30, z, 0.29, 0.6, 0.56, 0xb17a56);
@@ -277,27 +347,30 @@ function friendDetails(root, id, makePerson) {
     return { group };
   }
   if (id === 'library') {
-    chair(group, 2.35, 0.38, 0);
+    markTarget(chair(group, 2.35, 0.38, 0), 'friendReadSeat');
     chair(group, 3.05, 0.36, 0);
     return { group };
   }
   if (id === 'cafeteria') return { group };
   if (id !== 'playground') return { group };
   const playReader = person('gureum', '구름');
+    markTarget(playReader.root, 'playGureum', 'chatGureumYard');
   const [cx, cz] = friendTarget.playChalk.point;
-  box(group, cx, 0.23, cz, 0.53, 0.46, 0.46, 0x9872aa);
-  box(group, cx, 0.48, cz, 0.44, 0.04, 0.34, 0xf5d4db);
+  markTarget(box(group, cx, 0.23, cz, 0.53, 0.46, 0.46, 0x9872aa), 'playChalk');
+  markTarget(box(group, cx, 0.48, cz, 0.44, 0.04, 0.34, 0xf5d4db), 'playChalk');
   const [bx, bz] = friendTarget.playBall.point;
-  box(group, bx, 0.10, bz, 0.52, 0.20, 0.50, 0xa48363);
+  markTarget(box(group, bx, 0.10, bz, 0.52, 0.20, 0.50, 0xa48363), 'playBall');
   const [x, z] = friendTarget.chalkBoard.point;
-  box(group, x, 0.56, z + 0.37, 1.92, 1.12, 0.12, 0x6a4c51);
-  box(group, x, 0.61, z + 0.296, 1.75, 0.94, 0.05, 0x365958);
-  const marks = [box(group, x - 0.34, 0.64, z + 0.263, 0.58, 0.061, 0.016, 0xffdc8f),
-    box(group, x + 0.36, 0.65, z + 0.263, 0.56, 0.061, 0.016, 0xf3b0c1)];
+  const board = markTarget(new THREE.Group(), 'chalkBoard');
+  group.add(board);
+  box(board, x, 0.56, z + 0.37, 1.92, 1.12, 0.12, 0x6a4c51);
+  box(board, x, 0.61, z + 0.296, 1.75, 0.94, 0.05, 0x365958);
+  const marks = [box(board, x - 0.34, 0.64, z + 0.263, 0.58, 0.061, 0.016, 0xffdc8f),
+    box(board, x + 0.36, 0.65, z + 0.263, 0.56, 0.061, 0.016, 0xf3b0c1)];
   marks[0].rotation.z = 0.33;
   marks[1].rotation.z = -0.45;
   const [lineX, lineZ] = friendTarget.ballLine.point;
-  floorLabel(group, '시작선', lineX, lineZ, 1.1);
+  markTarget(floorLabel(group, '시작선', lineX, lineZ, 1.1), 'ballLine');
   floorLabel(group, '받는 곳', lineX, -3.6, 1.08);
   const turnMarker = floorLabel(group, '차례', 0, 0, 0.75, '#ffdb83');
   return { group, playReader, marks, turnMarker };
@@ -373,10 +446,15 @@ export function makeView(canvas, assets, reduceMotion) {
     if (!roomViews[id]) {
       const root = assets.shell(id);
       scene.add(root);
-      for (const obstacle of obstacles[id]) furnitureLabels(root, obstacle);
+      for (const obstacle of obstacles[id]) {
+        const { target } = obstacle;
+        const furniture = target ? markTarget(root.getObjectByName(target), target, ...(furnitureActions[target] ?? [])) : root;
+        furnitureLabels(furniture, obstacle);
+      }
       const frontFrames = doorways(root, id);
       const classRoom = id === 'classroom' ? classroom(root, makePerson) : {};
-      const classChair = classRoom.teacher ? chair(root, 2.55, 1.91, Math.PI) : null;
+      const classChair = classRoom.teacher ?
+        markTarget(chair(root, 2.55, 1.91, Math.PI), 'classSeat', 'startRestroom', 'startFriends') : null;
       roomViews[id] = { root, ...classRoom, classChair, frontFrames, ...localDetails(root, id, makePerson),
         social: friendDetails(root, id, makePerson) };
     }
@@ -407,7 +485,7 @@ export function makeView(canvas, assets, reduceMotion) {
     const seat = restroom?.seated ? 'classroom' : friends?.seat ?? seatedAt(lunch);
     const hands = restroom ? restroom.hands : lunch?.hands;
     child.root.visible = shadow.visible = !closed;
-    const onBench = seat === 'playground' || seat === 'friendBench' || world.recess === 'seated' || world.recess === 'bell';
+    const onBench = world.resting || seat === 'playground' || seat === 'friendBench' || world.recess === 'seated' || world.recess === 'bell';
     const seated = Boolean(seat || onBench);
     const twoHands = trayIds.includes(carrying);
     const reduced = reduceMotion();
@@ -449,6 +527,9 @@ export function makeView(canvas, assets, reduceMotion) {
       frame.visible = doorZ - z > 2.15 || Math.abs(doorX - x) > 1.2;
     }
     roomView.teacher?.mixer.update(dt);
+    roomView.nurse?.mixer.update(dt);
+    if (roomView.heightMark) roomView.heightMark.visible = world.discoveries.includes('heightChart');
+    if (roomView.yardFlag) roomView.yardFlag.rotation.y = effect === 'yardFlag' && !reduced ? Math.sin(effectTime * 25) * effectTime : 0;
     if (roomView.classChair) {
       roomView.classChair.visible = Boolean(lunch);
       roomView.classChair.position.z = seat === 'classroom' ? 2.18 : 1.91;
@@ -494,13 +575,8 @@ export function makeView(canvas, assets, reduceMotion) {
     }
     if (roomView.bori) {
       const { bori, flags } = roomView;
-      const meeting = ['bori', 'sign'].includes(restroom?.phase) && !onBench;
-      const resting = lunch?.outing === 'bench' && !meeting;
-      const walking = !meeting && lunch?.outing === 'invited' && (lunch.walk > 0 || Math.hypot(x - 2.53, z - 0.03) < 1.8);
-      const atFinish = lunch?.outing === 'trail' && !meeting;
-      const [endX, endZ] = trail.at(-1);
-      bori.root.position.set(resting ? 2.30 : walking ? x + 0.62 : atFinish ? endX + 0.62 : 2.53,
-        0, walking ? z + 0.36 : atFinish ? endZ + 0.36 : 0.03);
+      const { point: [boriX, boriZ], resting, walking } = recessBoriPose(world);
+      bori.root.position.set(boriX, 0, boriZ);
       bori.root.rotation.y = resting ? Math.PI : walking ? angle : -Math.PI / 8;
       bori.body.position.z = resting ? -0.40 : 0;
       const stride = walking && moving && !reduced ? Math.sin(bori.mixer.time * 10) * 0.34 : 0;
@@ -515,10 +591,8 @@ export function makeView(canvas, assets, reduceMotion) {
       { point: [-3.94, -2], angle: Math.PI / 7 }, dt);
     if (friends && social.signFriend) poseFriend(social.signFriend, friendPose(world, 'sign'), dt);
     if (friends && social.playReader) {
-      const bori = friends.game === 'ball' && friends.playBall !== 'hand'
-        ? { point: [-3.4, -3.83], angle: 0 } : { point: friendTarget.playBori.point, angle: -0.35 };
-      const gureum = friends.game === 'chalk' && friends.playChalk !== 'hand'
-        ? { point: [4.37, 1.35], angle: 0.8 } : { point: friendTarget.playGureum.point };
+      const bori = playFriendPose(friends, 'ball');
+      const gureum = playFriendPose(friends, 'chalk');
       poseFriend(roomView.bori, bori, dt);
       poseFriend(social.playReader, gureum, dt);
       const friend = friends.game === 'ball' ? roomView.bori : social.playReader;
@@ -538,6 +612,8 @@ export function makeView(canvas, assets, reduceMotion) {
     shadow.position.set(x, 0.017, z);
     for (const [id, mesh] of Object.entries(itemMeshes)) {
       const state = itemState(world, id);
+      const actionId = state === 'hand' ? undefined : placedItemActions[id]?.[state] ?? id;
+      if (mesh.userData.actionTargets?.[0] !== actionId) markTarget(mesh, actionId);
       if (state === 'hand') {
         const grip = trayIds.includes(id) ? child.root : child.grip;
         if (mesh.parent !== grip) grip.add(mesh);
@@ -563,6 +639,8 @@ export function makeView(canvas, assets, reduceMotion) {
     }
     if (lunch) meals.forEach((dishes, i) => dishes.forEach((dish, j) => {
       const { state, tasted } = lunch.meals[i];
+      const actionId = state === 'seated' ? 'dish' + j : undefined;
+      if (dish.userData.actionTargets?.[0] !== actionId) markTarget(dish, actionId);
       dish.visible = state !== 'returned';
       dish.scale.y = tasted.includes(j) ? 0.63 : 1;
     }));
@@ -597,27 +675,39 @@ export function makeView(canvas, assets, reduceMotion) {
     renderer.render(scene, camera);
   }
 
-  function pick(clientX, clientY, candidates) {
-    const bounds = canvas.getBoundingClientRect();
-    return candidates.find(({ id, point: [x, z] }) => {
-      const y = id === 'daon' ? 1.42 : id === 'sign' ? 1.15 : id === 'bag' || id === 'book' || id === 'tray' ? 0.8 : 0.55;
-      const p = new THREE.Vector3(x, y, z).project(camera);
-      return Math.hypot(bounds.left + (p.x + 1) * width / 2 - clientX,
-        bounds.top + (1 - p.y) * height / 2 - clientY) < 34;
-    });
-  }
-
-  function floorPoint(clientX, clientY) {
+  function aim(clientX, clientY) {
     const bounds = canvas.getBoundingClientRect();
     raycaster.setFromCamera(new THREE.Vector2(
       (clientX - bounds.left) * 2 / bounds.width - 1,
       1 - (clientY - bounds.top) * 2 / bounds.height,
     ), camera);
+  }
+
+  function pickObject(clientX, clientY) {
+    if (!drawnRoom) return;
+    aim(clientX, clientY);
+    const root = roomViews[drawnRoom].root;
+    const visibleItems = Object.values(itemMeshes).filter((mesh) => mesh.parent === scene && mesh.visible);
+    for (const { object } of raycaster.intersectObjects([root, child.root, ...visibleItems])) {
+      let targets;
+      let visible = true;
+      for (let part = object; part && part !== scene; part = part.parent) {
+        targets ??= part.userData.actionTargets;
+        visible &&= part.visible;
+      }
+      // A visible foreground mesh blocks every hit behind it.
+      if (visible) return targets ?? [];
+    }
+    return [];
+  }
+
+  function floorPoint(clientX, clientY) {
+    aim(clientX, clientY);
     const point = raycaster.ray.intersectPlane(floor, new THREE.Vector3());
     return point && [point.x, point.z];
   }
 
-  return { render, pick, floorPoint, resetAnimation() {
+  return { render, pickObject, floorPoint, resetAnimation() {
     stampTime = effectTime = 0;
     child.mixer.stopAllAction();
     playingFriend?.stop();
@@ -629,7 +719,8 @@ export function makeView(canvas, assets, reduceMotion) {
     if (animation === 'stamp') stampTime = 0.62;
     if (animation === 'wave' || animation === 'teacher') roomViews.classroom?.teacher?.wave.reset().play();
     if (animation === 'bori') roomViews.playground?.bori.wave.reset().play();
-    const clip = { bori: 'wave', water: 'wash', soap: 'wash', dryer: 'wash', stamp: 'reach' }[animation] ?? animation;
+    if (animation === 'nurse') roomViews.infirmary?.nurse.wave.reset().play();
+    const clip = { bori: 'wave', nurse: 'wave', yardFlag: 'reach', water: 'wash', soap: 'wash', dryer: 'wash', stamp: 'reach' }[animation] ?? animation;
     activeClip?.stop();
     activeClip = child.actions[clip]?.reset().play();
     return effectTime + 0.04;

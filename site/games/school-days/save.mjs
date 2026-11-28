@@ -2,11 +2,15 @@ import { blocked, createWorld, props, rooms, targets } from './world.mjs';
 import { createLunch, handStates, seatedAt, trail } from './lunch.mjs';
 import { validRestroom } from './restroom.mjs';
 import { friendItems, validFriends } from './friends.mjs';
+import { discoveryIds } from './explore.mjs';
+import { validNpcChats } from './npc.mjs';
 
 const DATABASE = 'tiny-playground.school-days';
 const STORE = 'progress';
 const KEY = 'school';
-const SCHEMA = 4;
+const DISCOVERY_SCHEMA = 5;
+const NPC_CHAT_SCHEMA = 7;
+const SCHEMA = NPC_CHAT_SCHEMA;
 const recessStates = ['ready', 'seated', 'bell', 'stood', 'returned', 'complete'];
 
 export class SaveError extends Error {
@@ -27,6 +31,8 @@ export function checkpoint(world) {
     recess: world.recess,
     stickers: [...world.stickers],
     stage: world.stage,
+    discoveries: [...world.discoveries],
+    npcChats: { ...world.npcChats },
     ...(world.lunch && { lunch: structuredClone(world.lunch) }),
     ...(world.restroom && { restroom: { ...world.restroom } }),
     ...(world.friends && { friends: { ...world.friends } }),
@@ -38,11 +44,18 @@ function validRevision(value) {
 }
 
 export function validSave(record) {
-  if (![1, 2, 3, SCHEMA].includes(record?.schemaVersion) || !validRevision(record.revision)) return false;
+  if (!Number.isInteger(record?.schemaVersion) || record.schemaVersion < 1 || record.schemaVersion > SCHEMA ||
+      !validRevision(record.revision)) return false;
   const data = record.data;
   const player = data?.player;
   if (!player || !Object.hasOwn(rooms, player.room)) return false;
   const { room, x, z, angle } = player;
+  const { discoveries } = data;
+  if (record.schemaVersion >= DISCOVERY_SCHEMA) {
+    if (!Array.isArray(discoveries) || discoveries.length > discoveryIds.length ||
+        new Set(discoveries).size !== discoveries.length || ![...discoveries].every((id) => discoveryIds.includes(id))) return false;
+  } else if (room === 'infirmary') return false;
+  if (record.schemaVersion >= NPC_CHAT_SCHEMA && !validNpcChats(data.npcChats)) return false;
   if (![x, z, angle].every(Number.isFinite) || Math.abs(x) > rooms[room].width / 2 ||
       Math.abs(z) > rooms[room].depth / 2 || Math.abs(angle) > Math.PI || blocked(room, x, z)) return false;
   const keys = Object.keys(props);
@@ -112,6 +125,8 @@ function validLunch(data) {
 export function restore(record) {
   if (!record) return createWorld();
   const data = structuredClone(record.data);
+  if (record.schemaVersion < DISCOVERY_SCHEMA) data.discoveries = [];
+  if (record.schemaVersion < NPC_CHAT_SCHEMA) data.npcChats = {};
   if (data.stage === 2 && !data.lunch) data.lunch = createLunch();
   return { ...data, player: { ...data.player, moving: false }, seatTime: 0 };
 }

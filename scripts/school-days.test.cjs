@@ -38,7 +38,8 @@ function walk(world, x, z, ticks) {
 }
 
 function approach(world, id, dx = 0, dz = 0) {
-  const { room, point: [x, z] } = worldRules.targets.find((target) => target.id === id);
+  const { room, point } = worldRules.targets.find((target) => target.id === id);
+  const [x, z] = typeof point === 'function' ? point(world) : point;
   Object.assign(world.player, { room, x: x + dx, z: z + dz });
   return worldRules.interact(world, id);
 }
@@ -142,7 +143,7 @@ test('a checkpoint restores one held prop and rejects inconsistent or unsupporte
   assert.deepEqual(itemPosition(reopened, 'bag'), itemPosition(world, 'bag'));
   assert.deepEqual(reopened.items, { bag: 'hand', book: 'start', tray: 'start' });
   assert.equal(reopened.player.moving, false);
-  assert.equal(validSave({ ...record, schemaVersion: 5 }), false);
+  assert.equal(validSave({ ...record, schemaVersion: 8 }), false);
   record.data.items.book = 'hand';
   assert.equal(validSave(record), false);
   record.data.items.book = 'start';
@@ -151,6 +152,103 @@ test('a checkpoint restores one held prop and rejects inconsistent or unsupporte
   record.data.player.z = 0;
   record.data.player.x = 0;
   assert.equal(validSave(record), false);
+});
+
+test('optional discoveries are independent of chapters and merge safely into the current diary', async () => {
+  const { mergeDiary, replayChapter } = await import('../site/games/school-days/replay.mjs');
+  const { createWorld, interact, move, objective, routeTarget, targets } = worldRules;
+  const { checkpoint, restore, validSave } = saves;
+  const start = createWorld();
+  assert.equal(interact(start, 'classSchedule'), null);
+  assert.ok(approach(start, 'classSchedule').changed);
+  assert.equal(objective(start).target, 'daon');
+  for (const id of ['daon', 'bag', 'desk']) assert.ok(approach(start, id));
+  Object.assign(start.player, { x: 0, z: 4.95 });
+
+  const entry = checkpoint(start);
+  delete entry.discoveries;
+  const legacy = { schemaVersion: 4, revision: 1, data: entry };
+  assert.ok(validSave(legacy));
+  const world = restore(legacy);
+  assert.deepEqual(world.discoveries, []);
+  const goal = objective(world);
+  const nurse = targets.find(({ id }) => id === 'nurse');
+  assert.equal(routeTarget('hall', nurse).id, 'door-infirmary');
+  Object.assign(world.player, { room: 'hall', x: 5.28, z: 2.45 });
+  assert.deepEqual(walk(world, 0, 1, 20), { entered: 'infirmary' });
+  assert.equal(interact(world, 'nurse'), null);
+  assert.ok(approach(world, 'heightChart').changed);
+  assert.ok(approach(world, 'nurse').dialogue);
+  assert.equal(approach(world, 'restBench', 1.095, 0.69), null); // Within range, behind the corner of the bench.
+  assert.ok(approach(world, 'restBench').changed);
+  const atBench = checkpoint(world);
+  move(world, 1, 0);
+  assert.deepEqual(checkpoint(world), atBench);
+  const current = { schemaVersion: 5, revision: 2, data: atBench };
+  assert.ok(validSave(current));
+  assert.equal(restore(current).resting, undefined);
+  assert.deepEqual(restore(current).discoveries, ['heightChart', 'nurse', 'restBench']);
+  assert.equal(interact(world, 'restBench').changed, undefined);
+  assert.match(approach(world, 'nurse').message, /양호실을 둘러봤구나/);
+  assert.equal(approach(world, 'nurse').changed, false);
+  assert.deepEqual(objective(world), goal);
+  assert.deepEqual(world.stickers, []);
+  const duplicate = { ...current, data: { ...atBench, discoveries: ['nurse', 'nurse'] } };
+  assert.equal(validSave(duplicate), false);
+
+  const replay = replayChapter(world, 1);
+  assert.ok(approach(replay, 'classSchedule').changed);
+  const progress = checkpoint(world);
+  assert.ok(mergeDiary(world, replay));
+  assert.equal(mergeDiary(world, replay), false);
+  assert.deepEqual(checkpoint(world), { ...progress, discoveries: ['heightChart', 'nurse', 'restBench', 'classSchedule'] });
+
+  const olderSchool = require('./browser/school-days-sd104.json');
+  const discoveriesByRoom = ['classSchedule', 'libraryShelf', 'yardFlag', 'seasonalCard', 'washPictures', 'heightChart'];
+  for (const order of [discoveriesByRoom, [...discoveriesByRoom].reverse()]) {
+    const visit = restore(olderSchool.current);
+    assert.ok(approach(visit, 'classSeat').changed);
+    const before = checkpoint(visit);
+    const routine = objective(visit);
+    for (const id of order) {
+      assert.ok(approach(visit, id)?.changed, id);
+      assert.equal(approach(visit, id)?.changed, false, id);
+    }
+    assert.deepEqual(objective(visit), routine);
+    const after = checkpoint(visit);
+    assert.deepEqual(after, { ...before, player: after.player, discoveries: order });
+    const savedVisit = { schemaVersion: 6, revision: 1, data: after };
+    assert.ok(validSave(savedVisit));
+    assert.deepEqual(restore(savedVisit).discoveries, order);
+  }
+});
+
+test('NPC reactions follow the loan routine and persist across visits and save formats', () => {
+  const { createWorld, objective } = worldRules;
+  const { checkpoint, restore, validSave } = saves;
+  const world = createWorld();
+  for (const id of ['daon', 'bag', 'desk']) assert.ok(approach(world, id));
+  const goal = objective(world);
+  const talk = (visit) => approach(visit, 'chatYeoul', 0, 0.2);
+  assert.match(talk(world).message, /마음에 드는 그림책/);
+  assert.match(talk(world).message, /또 만나서 반가워/);
+  assert.deepEqual(objective(world), goal);
+  assert.ok(approach(world, 'book'));
+  assert.equal(talk(world), null);
+  assert.match(approach(world, 'loan').message, /대출 도장/);
+  assert.match(talk(world).message, /그림책을 빌렸구나/);
+  assert.deepEqual(objective(world).target, 'bench');
+  const record = { schemaVersion: 7, revision: 1, data: checkpoint(world) };
+  assert.ok(validSave(record));
+  assert.deepEqual(restore(record).npcChats, { yeoul: 'after' });
+  assert.match(talk(restore(record)).message, /또 만나서 반가워/);
+  assert.equal(validSave({ ...record, data: { ...record.data, npcChats: { yeoul: 'unknown' } } }), false);
+  const legacy = { ...record, schemaVersion: 6, data: { ...record.data, discoveries: ['libraryShelf'] } };
+  delete legacy.data.npcChats;
+  assert.ok(validSave(legacy));
+  const older = restore(legacy);
+  assert.deepEqual(older.discoveries, ['libraryShelf']);
+  assert.match(talk(older).message, /그림책을 빌렸구나/);
 });
 
 test('lunch actions enforce the sink order, the active tray and return distance', () => {

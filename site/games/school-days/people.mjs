@@ -19,6 +19,10 @@ const outfits = {
     skin: 0xcf9169, hair: 0x3a302c, fringe: 0x4c3b35, style: 'bun',
     shirt: 0xffe5b7, bottom: 0x3b6564, shoes: 0x354f55,
   },
+  narae: {
+    skin: 0xeab58e, hair: 0x372e2e, fringe: 0x53403d, style: 'pony',
+    shirt: 0xe8f5ea, bottom: 0x54897c, shoes: 0x3d645f,
+  },
   bori: {
     skin: 0xbf835c, hair: 0x472d23, fringe: 0x583824, style: 'crop',
     shirt: 0x6695bc, bottom: 0x424e6a, shoes: 0x4778a4,
@@ -151,6 +155,9 @@ function clothes(body, id, bottom) {
     ball(body, 0, 0.638, 0.094, 0.243, 0.248, 0.137, 0x568eab);
     box(body, 0.052, 0.579, 0.23, 0.142, 0.111, 0.025, 0x78adc1);
     box(body, -0.105, 0.755, 0.206, 0.086, 0.052, 0.02, 0xffdc8b);
+  } else if (id === 'narae') {
+    box(body, -0.14, 0.76, 0.174, 0.13, 0.11, 0.035, 0x80b9aa);
+    box(body, 0, 0.61, 0.183, 0.025, 0.23, 0.027, 0xa7cbb9);
   } else if (id === 'bori') {
     for (const y of [0.607, 0.683, 0.761]) {
       ball(body, 0, y, 0.038, 0.247, 0.026, 0.162, 0xd3e7f1);
@@ -164,7 +171,7 @@ function clothes(body, id, bottom) {
 
 export function modelPerson(id) {
   const { skin, hair, fringe, style, shirt, bottom, shoes } = outfits[id];
-  const grown = id === 'daon' || id === 'yeoul' || id === 'haesol';
+  const grown = ['daon', 'yeoul', 'haesol', 'narae'].includes(id);
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.scale.setScalar(grown ? 1.17 : 1);

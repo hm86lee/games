@@ -4,6 +4,7 @@ import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 const occupants = {
   classroom: ['danchu', 'daon'], hall: ['bori'], library: ['yeoul', 'gureum'],
   cafeteria: ['haesol', 'danchu'], restroom: [], playground: ['bori', 'gureum'],
+  infirmary: ['narae'],
 };
 
 export function schoolAssets() {

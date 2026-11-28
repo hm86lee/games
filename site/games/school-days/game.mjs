@@ -7,15 +7,18 @@ import { friendItems, friendsDiary, friendSticker } from './friends.mjs';
 import { mergeDiary, replayChapter } from './replay.mjs';
 import { connectOffline } from './offline.mjs';
 import { schoolAudio } from './audio.mjs';
+import { explorationDiary } from './explore.mjs';
 
 const animationSounds = { water: 'water', soap: 'soap', dryer: 'dryer', taste: 'taste', stamp: 'stamp', sit: 'seat', ball: 'ball', chalk: 'chalk' };
 const actionSounds = { busyStall: 'latch', freeStall: 'latch', bench: 'seat', classSeat: 'seat', lunchBench: 'seat',
-  lunchTable: 'seat', friendBench: 'seat', friendEatSeat: 'seat', readingTable: 'book', restroomPages: 'book' };
+  lunchTable: 'seat', friendBench: 'seat', friendEatSeat: 'seat', readingTable: 'book', restroomPages: 'book',
+  classSchedule: 'book', libraryShelf: 'book', seasonalCard: 'book', washPictures: 'book', heightChart: 'stamp' };
 
 const byId = (id) => document.getElementById(id);
 const canvas = byId('school');
 const action = byId('action');
 const hint = byId('hint');
+const goal = byId('goal');
 const switchTarget = byId('switch');
 const status = byId('status');
 const map = byId('map');
@@ -59,6 +62,7 @@ const prefetched = new Set();
 const preference = matchMedia('(prefers-reduced-motion: reduce)');
 const textSize = byId('text-size');
 const motion = byId('reduce-motion');
+const freeExplore = byId('free-explore');
 const effects = byId('sound-effects');
 const voices = byId('character-voices');
 const paused = () => suspended || [map, diary, storage, ending, conversation, settings].some((panel) => panel.open);
@@ -67,6 +71,7 @@ try {
   const stored = JSON.parse(localStorage.getItem('tiny-playground.school-days.settings') ?? '{}');
   if (['1', '1.5', '2'].includes(stored.text)) textSize.value = stored.text;
   motion.checked = stored.motion ?? preference.matches;
+  freeExplore.checked = stored.freeExplore === true;
   effects.checked = stored.effects !== false;
   voices.checked = stored.voices !== false;
 } catch {
@@ -75,6 +80,12 @@ try {
 function applySettings() {
   document.documentElement.style.setProperty('--text-factor', textSize.value);
   document.documentElement.dataset.largeText = textSize.value;
+  goal.hidden = hint.hidden = freeExplore.checked;
+  byId('exploring').hidden = !freeExplore.checked;
+  goal.parentElement.setAttribute('aria-label', freeExplore.checked ? '탐색 모드' : '현재 목표');
+  for (const button of places) button.disabled = freeExplore.checked;
+  byId('map-help').textContent = freeExplore.checked ? '지도를 보고 가고 싶은 곳으로 걸어가요.' :
+    '장소를 고르면 바닥에 발자국이 나타나요.';
   sound.settings(effects.checked, voices.checked);
   needsDraw = true;
 }
@@ -83,6 +94,7 @@ function saveSettings() {
   try {
     localStorage.setItem('tiny-playground.school-days.settings', JSON.stringify({
       text: textSize.value, motion: motion.checked, effects: effects.checked, voices: voices.checked,
+      freeExplore: freeExplore.checked,
     }));
   } catch {
     // These settings still apply for the current visit.
@@ -91,6 +103,7 @@ function saveSettings() {
 applySettings();
 textSize.addEventListener('change', saveSettings);
 motion.addEventListener('change', saveSettings);
+freeExplore.addEventListener('change', saveSettings);
 for (const option of [effects, voices]) {
   option.addEventListener('change', () => {
     saveSettings();
@@ -134,9 +147,11 @@ function unlockAudio() {
   if (!world.greeted) sound.loadFirstVoice();
 }
 
-function focusTarget(preferred = activeId) {
+function focusTarget(preferred) {
   const choices = nearby(world);
-  const active = choices.find((target) => target.id === preferred) ?? choices[0];
+  const selected = choices.find(({ id }) => id === (preferred ?? activeId));
+  const keepSelection = preferred !== undefined || !selected?.npc || !world.player.moving;
+  const active = (keepSelection ? selected : undefined) ?? choices[0];
   activeId = active?.id;
   action.disabled = !active || suspended;
   byId('target-name').textContent = active?.name ?? '가까운 대상 없음';
@@ -147,8 +162,8 @@ function focusTarget(preferred = activeId) {
 
 function showGoal() {
   byId('room').textContent = rooms[world.player.room].name;
-  const goal = (latest ? '다시 체험 중 · ' : '') + objective(world).title;
-  if (byId('goal').textContent !== goal) byId('goal').textContent = goal;
+  const title = (latest ? '다시 체험 중 · ' : '') + objective(world).title;
+  if (goal.textContent !== title) goal.textContent = title;
   mapButton.disabled = world.items.bag !== 'destination';
   diaryButton.disabled = !world.greeted;
   if (latest) diaryButton.disabled = false;
@@ -199,6 +214,7 @@ function act() {
   if (world.stage !== priorStage) sound.cue('chapter');
   if (result.changed) save();
   if (result.dialogue) {
+    byId('conversation-title').textContent = result.speaker ?? '친구의 제안';
     byId('conversation-text').textContent = result.message;
     openPanel(conversation, action);
   }
@@ -219,17 +235,17 @@ function switchFocus() {
 
 function hintPath() {
   const { room, x, z } = world.player;
-  if (world.stallTime) return [];
   const phase = world.restroom?.phase;
   if ((guide === 'entrance' && !['report', 'entrance'].includes(phase)) ||
       (guide === 'freeStall' && phase !== 'stall') || (guide === 'sinkSign' && world.restroom.sinkSign !== 'asked')) guide = undefined;
+  if (freeExplore.checked || world.stallTime || hint.getAttribute('aria-pressed') === 'false') return [];
   const nextId = guide === 'entrance' ? 'entranceSign' : guide === 'objective' ? restroomGoal(world, false).target :
     guide ?? objective(world).target;
   const next = destination ? { room: destination } :
     phase === 'entrance' && nextId === 'entranceSign' ? { room: 'restroom' } :
       targets.find(({ id }) => id === nextId);
   const target = routeTarget(room, next);
-  if (hint.getAttribute('aria-pressed') === 'false' || !target?.point) return [];
+  if (!target?.point) return [];
   const startX = Math.round(x / destinationGrid);
   const startZ = Math.round(z / destinationGrid);
   const key = [room, target.id, ...target.point, startX, startZ].join('/');
@@ -327,7 +343,7 @@ function tick(time) {
         sound.cue('door');
         const name = rooms[transition.entered].name;
         const feedback = transition.message ?? (transition.entered === destination ? name + '에 도착했어요.' :
-          name + '에 왔어요. 문과 바닥의 발자국을 살펴봐요.');
+          name + (freeExplore.checked ? '에 왔어요.' : '에 왔어요. 문과 바닥의 발자국을 살펴봐요.'));
         enterScene(feedback);
         if (transition.entered === destination) destination = undefined;
         clearInput();
@@ -394,6 +410,7 @@ window.addEventListener('keydown', (event) => {
   } else if (key === 'q' && !event.repeat) {
     event.preventDefault();
     switchFocus();
+    if (event.target !== action) canvas.focus({ preventScroll: true });
   }
 });
 window.addEventListener('keyup', (event) => keyboard.delete(event.key.toLowerCase()));
@@ -449,10 +466,19 @@ canvas.addEventListener('pointerup', (event) => {
   const { direction, x: startX, y: startY } = gesture;
   gesture = undefined;
   if (direction || paused() || Math.hypot(event.clientX - startX, event.clientY - startY) > dragThreshold) return;
-  const target = view.pick(event.clientX, event.clientY, nearby(world));
+  const choices = nearby(world);
+  const hit = view.pickObject(event.clientX, event.clientY);
+  const matches = choices.filter(({ id }) => hit.includes(id));
+  const target = matches.find(({ id }) => id === activeId) ?? matches[0];
   if (target) {
+    canvas.focus({ preventScroll: true });
     focusTarget(target.id);
-    needsDraw = true;
+    act();
+    return;
+  }
+  const outOfReach = targets.find(({ id }) => hit.includes(id) && actionFor(world, id));
+  if (outOfReach) {
+    message(outOfReach.name + ' 가까이로 걸어가요. 바닥을 누르거나 방향키를 써요.');
     return;
   }
   if (keyboard.size) return;
@@ -508,7 +534,7 @@ for (const button of places) {
 
 function openDiary(trigger) {
   const record = latest ?? world;
-  const { items, recess, libraryStamped, restroomRead, lunch, restroom, friends, stickers } = record;
+  const { items, recess, libraryStamped, restroomRead, lunch, restroom, friends, stickers, discoveries } = record;
   const entries = [
     recess === 'complete' ? '가방을 걸고, 책을 빌리고, 교실로 돌아왔어요.' :
       items.bag === 'destination' && '교실에서 몽이 이름표를 찾고 가방을 걸었어요.',
@@ -516,8 +542,9 @@ function openDiary(trigger) {
     items.tray === 'destination' && '급식실 · 연습 식판을 들고 반납대에 넣었어요.',
     restroomRead && '화장실 · 복도에서 세면대 표지를 따라 입구 안내판을 찾았어요.',
   ].filter(Boolean);
-  byId('diary-entries').replaceChildren(...[...entries.map((title) => ({ title })), ...lunchDiary(lunch),
-    ...restroomDiary(restroom), ...friendsDiary(friends)].map(({ title, pictures }) => {
+  const log = [...entries.map((title) => ({ title })), ...lunchDiary(lunch),
+    ...restroomDiary(restroom), ...friendsDiary(friends), ...explorationDiary(discoveries)];
+  byId('diary-entries').replaceChildren(...log.map(({ title, pictures }) => {
     const item = document.createElement('li');
     item.textContent = title;
     if (pictures) {
@@ -538,7 +565,7 @@ function openDiary(trigger) {
     }
     return item;
   }));
-  byId('diary-empty').hidden = entries.length > 0;
+  byId('diary-empty').hidden = log.length > 0;
   byId('tray-record').hidden = items.tray !== 'destination';
   byId('restroom-record').hidden = !restroomRead;
   byId('sticker-count').textContent = '첫 학교생활 스티커 ' + Number(stickers.includes('SD1')) + '장' +
@@ -681,7 +708,8 @@ try {
       guide = world.restroom?.sinkSign === 'asked' ? 'sinkSign' : undefined;
       animationTime = 0;
       view?.resetAnimation();
-      hint.setAttribute('aria-pressed', String(Boolean(world.lunch && !world.restroom || world.restroom?.sinkSign === 'asked')));
+      const showFootsteps = !world.greeted || (world.lunch && !world.restroom) || world.restroom?.sinkSign === 'asked';
+      hint.setAttribute('aria-pressed', String(Boolean(showFootsteps)));
       showGoal();
       enterScene(feedback);
       needsDraw = true;

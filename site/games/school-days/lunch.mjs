@@ -64,6 +64,17 @@ export function lunchItemState(lunch, id) {
 
 export const seatedAt = (lunch) => lunch?.seat ?? (lunch?.meals.some(({ state }) => state === 'seated') ? 'lunch' : null);
 
+export function recessBoriPose(world) {
+  const { lunch, restroom, player: { x, z } } = world;
+  const meeting = ['bori', 'sign'].includes(restroom?.phase) && seatedAt(lunch) !== 'playground';
+  const resting = lunch?.outing === 'bench' && !meeting;
+  const walking = !meeting && lunch?.outing === 'invited' && (lunch.walk > 0 || Math.hypot(x - 2.53, z - 0.03) < 1.8);
+  const [endX, endZ] = trail.at(-1);
+  const atFinish = lunch?.outing === 'trail' && !meeting;
+  const point = walking ? [x + 0.62, z + 0.36] : atFinish ? [endX + 0.62, endZ + 0.36] : [resting ? 2.30 : 2.53, 0.03];
+  return { point, resting, walking };
+}
+
 export const handStates = ['dry', 'wet', 'soapy', 'rinsed', 'clean'];
 const washing = {
   dry: ['tap', '수도 틀기', '화장실 세면대에서 수도 틀기', '손을 물에 적셨어요. 옆의 비누통을 써요.', 'water', Math.PI],

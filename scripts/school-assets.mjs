@@ -5,6 +5,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRoomShell } from '../dist/games/school-days/architecture.mjs';
 import { modelPerson } from '../dist/games/school-days/people.mjs';
+import { rooms } from '../dist/games/school-days/world.mjs';
 
 globalThis.FileReader ??= class FileReader {
   readAsArrayBuffer(blob) {
@@ -48,11 +49,18 @@ async function exportModel(root, animations = []) {
   await writeFile(new URL(root.name + '.glb', folder), Buffer.from(buffer));
 }
 
-await mkdir(folder, { recursive: true });
-for (const id of ['classroom', 'hall', 'library', 'cafeteria', 'restroom', 'playground']) {
-  await exportModel(makeRoomShell(id));
+const people = ['mong', 'daon', 'yeoul', 'haesol', 'bori', 'danchu', 'gureum', 'narae'];
+const requested = process.argv.slice(2);
+const names = requested.length ? requested : [...Object.keys(rooms), ...people];
+for (const id of names) {
+  if (!Object.hasOwn(rooms, id) && !people.includes(id)) throw new Error(`Unknown school model: ${id}`);
 }
-for (const id of ['mong', 'daon', 'yeoul', 'haesol', 'bori', 'danchu', 'gureum']) {
+await mkdir(folder, { recursive: true });
+for (const id of names) {
+  if (Object.hasOwn(rooms, id)) {
+    await exportModel(makeRoomShell(id));
+    continue;
+  }
   const { root, clips } = modelPerson(id);
   await exportModel(root, clips);
 }

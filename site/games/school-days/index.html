@@ -22,6 +22,7 @@
     <section class="goal" aria-label="현재 목표">
       <span id="room">교실</span>
       <h2 id="goal">다온 선생님께 인사하기</h2>
+      <h2 id="exploring" hidden>자유 탐색</h2>
       <button id="hint" type="button" aria-pressed="false">힌트</button>
     </section>
     <section class="stage" aria-label="3D 학교">
@@ -35,7 +36,7 @@
     </section>
     <section class="controls" aria-label="몽이 조작">
       <div id="move-help" class="move-help">
-        <p>바닥을 톡 누르거나 화면을 끌어서 걸어요.</p>
+        <p>바닥을 누르거나 끌어 걸어요. 가까운 대상을 눌러요.</p>
         <p class="keys">이동 방향키 / WASD · 행동 Enter · 대상 Q</p>
       </div>
       <div class="interaction">
@@ -59,10 +60,11 @@
       <button type="button" data-route="restroom"><span aria-hidden="true"></span>화장실</button>
       <span class="map-hall">복도</span>
       <button type="button" data-route="cafeteria"><span aria-hidden="true"></span>급식실</button>
-      <span class="map-exit">현관</span>
       <button type="button" data-route="playground"><span aria-hidden="true"></span>운동장</button>
+      <button type="button" data-route="infirmary"><span aria-hidden="true"></span>양호실</button>
+      <span class="map-exit">현관</span>
     </div>
-    <p>장소를 고르면 바닥에 발자국이 나타나요.</p>
+    <p id="map-help">장소를 고르면 바닥에 발자국이 나타나요.</p>
   </dialog>
   <dialog id="diary" aria-labelledby="diary-title">
     <div class="panel-header">
@@ -106,6 +108,8 @@
       </select>
     </label>
     <label class="setting"><input id="reduce-motion" type="checkbox"> 움직임 줄이기</label>
+    <label class="setting"><input id="free-explore" type="checkbox" aria-describedby="free-explore-help"> 자유 탐색</label>
+    <p id="free-explore-help">현재 일과와 발자국을 접고 둘러봐요. 끄면 하던 일과 안내가 돌아와요.</p>
     <label class="setting"><input id="sound-effects" type="checkbox" checked> 효과음</label>
     <label class="setting"><input id="character-voices" type="checkbox" checked> 캐릭터 목소리</label>
     <section class="install-settings" aria-label="설치 및 오프라인">

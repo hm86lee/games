@@ -4,6 +4,7 @@ const surfaces = {
   classroom: [760, 143, 0.095], library: [620, 120, 0.085],
   hall: [1750, 190, 0.075], cafeteria: [1480, 170, 0.085],
   restroom: [2100, 210, 0.075], playground: [410, 82, 0.14],
+  infirmary: [1050, 150, 0.078],
 };
 
 const carrySounds = {

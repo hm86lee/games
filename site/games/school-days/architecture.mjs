@@ -54,6 +54,19 @@ function furniture(parent, { x, z, w, d, type, label: name }) {
   } else if (type === 'planter') {
     box(parent, x, 0.2, z, w, 0.4, d, 0xb68560);
     for (let i = -1; i <= 1; i += 1) ball(parent, x + i * 0.35, 0.49, z, 0.24, 0.16, 0.24, 0x5e936d);
+  } else if (type === 'clinicBed') {
+    box(parent, x, 0.29, z, w, 0.21, d, 0x648c83);
+    box(parent, x, 0.48, z, w - 0.04, 0.24, d - 0.04, 0xfff6dc);
+    box(parent, x, 0.62, z + 0.22, w - 0.01, 0.11, d - 0.43, 0x91bbb0);
+    box(parent, x, 0.65, z - 0.52, 0.72, 0.13, 0.37, 0xffffff);
+    box(parent, x, 0.54, z - d / 2 + 0.07, w, 0.88, 0.12, 0xca9f78);
+    for (const offset of [-1, 1]) box(parent, x + offset * 0.56, 0.12, z, 0.12, 0.24, d - 0.14, 0x648c83);
+  } else if (type === 'clinicChart') {
+    box(parent, x, 0.06, z, w, 0.12, d, 0x6f9b8f);
+    box(parent, x, 1.17, z - 0.1, 0.65, 2.2, 0.13, 0xffe3ac);
+    for (let i = 0; i < 11; i += 1) {
+      box(parent, x - 0.14, 0.51 + i * 0.14, z - 0.029, i % 2 ? 0.13 : 0.22, 0.024, 0.018, 0x6d846f);
+    }
   } else {
     const height = type === 'back' ? 2.65 : type === 'side' && x < 0 ? 1.1 : 0.32;
     box(parent, x, height / 2, z, w, height, d, type === 'back' ? 0xb9d8bd : 0x8cb5a2);
@@ -67,11 +80,18 @@ export function makeRoomShell(id) {
   root.name = id;
   box(root, 0, -0.2, 0, w + 0.24, 0.39, d + 0.24, 0x9c795a);
   const accent = { classroom: 0xf1cea2, hall: 0xe6c9ad, library: 0xd3bdf2,
-    cafeteria: 0xf4d3b5, restroom: 0xc7e7e4, playground: 0xb9d399 }[id];
+    cafeteria: 0xf4d3b5, restroom: 0xc7e7e4, playground: 0xb9d399, infirmary: 0xd9ebe3 }[id];
   for (let row = 0; row < 18; row += 1) {
     box(root, 0, -0.038, (row - 8.5) * d / 18, w, 0.07, d / 18 - 0.012,
       row % 3 === 0 ? accent : color);
   }
-  for (const obstacle of obstacles[id]) furniture(root, obstacle);
+  for (const obstacle of obstacles[id]) {
+    if (obstacle.target) {
+      const group = new THREE.Group();
+      group.name = obstacle.target;
+      root.add(group);
+      furniture(group, obstacle);
+    } else furniture(root, obstacle);
+  }
   return root;
 }

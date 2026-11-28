@@ -4,22 +4,24 @@ import { canStartRestroom, findRestroomSign, restroomAction, restroomArrival, re
   restroomTargets, stallCenters, startRestroom, useRestroom } from './restroom.mjs';
 import { friendItems, friendProps, friendsAction, friendsGoal, friendsTick, friendTargets, useFriends } from './friends.mjs';
 import { dialogue } from './dialogue.mjs';
+import { explore, explorationAction, explorationTargets } from './explore.mjs';
+import { npcReaction, npcTargets } from './npc.mjs';
 
 export const STEP = 1 / 60;
 export const SPEED = 3.8;
 export const RADIUS = 0.28;
 
-export const block = (x, z, w, d, type, label) => ({ x, z, w, d, type, label });
-export const desk = block(2.55, 1.08, 1.38, 0.87, 'desk', '몽이');
+export const block = (x, z, w, d, type, details) => ({ x, z, w, d, type, ...details });
+export const desk = block(2.55, 1.08, 1.38, 0.87, 'desk', { label: '몽이', target: 'desk' });
 
 export const rooms = {
   classroom: {
     name: '교실', icon: '🎒', color: 0xeabf94, width: 11, depth: 12,
     blocks: [
-      block(0, 0, 2.25, 1.3, 'desk', '보리'),
+      block(0, 0, 2.25, 1.3, 'desk', { label: '보리', target: 'wrongDesk' }),
       desk,
-      block(-3, -1.9, 1.4, 1.0, 'desk', '단추'),
-      block(2.55, -2.05, 1.38, 0.86, 'desk', '구름'),
+      block(-3, -1.9, 1.4, 1.0, 'desk', { label: '단추', target: 'danchuDesk' }),
+      block(2.55, -2.05, 1.38, 0.86, 'desk', { label: '구름', target: 'gureumDesk' }),
       block(-2.55, 4.15, 1.35, 0.65, 'shelf'),
       block(-2.55, 2.46, 2.15, 0.26, 'divider'),
       block(3.1, -4.8, 2.2, 0.85, 'teacherDesk'),
@@ -31,32 +33,41 @@ export const rooms = {
   library: {
     name: '도서관', icon: '📖', color: 0xc6acf0, width: 9, depth: 8,
     blocks: [
-      block(-2.7, 0.55, 1.6, 0.58, 'bookshelf'),
-      block(-2.7, -2.8, 1.65, 0.65, 'bookshelf'),
-      block(1.8, -1.75, 1.85, 0.85, 'counter', '대출대'),
-      block(3.05, 1.17, 1.26, 0.76, 'desk'),
+      block(-2.7, 0.55, 1.6, 0.58, 'bookshelf', { target: 'book' }),
+      block(-2.7, -2.8, 1.65, 0.65, 'bookshelf', { target: 'foodBook' }),
+      block(1.8, -1.75, 1.85, 0.85, 'counter', { label: '대출대', target: 'loan' }),
+      block(3.05, 1.17, 1.26, 0.76, 'desk', { target: 'readingTable' }),
     ],
   },
   cafeteria: {
     name: '급식실', icon: '🍽', color: 0xf4c5a1, width: 10, depth: 8,
     blocks: [
-      block(-2, -1.4, 1.7, 0.72, 'counter'),
-      block(2, 1.5, 1.65, 0.78, 'return', '반납대'),
-      block(-2.25, 2.3, 1.8, 1.1, 'desk'),
+      block(-2, -1.4, 1.7, 0.72, 'counter', { target: 'serve' }),
+      block(2, 1.5, 1.65, 0.78, 'return', { label: '반납대', target: 'return' }),
+      block(-2.25, 2.3, 1.8, 1.1, 'desk', { target: 'lunchTable' }),
     ],
   },
   restroom: {
     name: '화장실', icon: '🚰', color: 0xb7dfdf, width: 8, depth: 7,
     blocks: [
-      ...stallCenters.map((x) => block(x, -2.5, 1.65, 1.4, 'stall')),
-      block(2.8, -1.35, 1.35, 0.72, 'sink'),
+      ...stallCenters.map((x, index) => block(x, -2.5, 1.65, 1.4, 'stall',
+        { target: index ? 'freeStall' : 'busyStall' })),
+      block(2.8, -1.35, 1.35, 0.72, 'sink', { target: 'tap' }),
     ],
   },
   playground: {
     name: '운동장', icon: '🚩', color: 0xb2ce8b, width: 11, depth: 9,
     blocks: [
-      block(1.8, 0.65, 1.6, 0.65, 'bench'),
+      block(1.8, 0.65, 1.6, 0.65, 'bench', { target: 'bench' }),
       block(-2.7, 1.7, 1.2, 0.72, 'planter'),
+    ],
+  },
+  infirmary: {
+    name: '양호실', icon: '✚', color: 0xc7e0d3, width: 8, depth: 7,
+    blocks: [
+      block(-2.56, -2.25, 1.48, 1.76, 'clinicBed'),
+      block(-2.35, 0.69, 1.6, 0.65, 'bench', { target: 'restBench' }),
+      block(2.45, -2.37, 0.78, 0.62, 'clinicChart', { target: 'heightChart' }),
     ],
   },
 };
@@ -84,6 +95,8 @@ export const targets = [
   ...restroomTargets,
   ...lunchTargets,
   ...friendTargets,
+  ...explorationTargets,
+  ...npcTargets,
 ];
 const targetById = Object.fromEntries(targets.map((target) => [target.id, target]));
 
@@ -95,11 +108,13 @@ export const doors = {
     { x: 4, edge: -1, to: 'restroom' },
     { x: -3, edge: 1, to: 'cafeteria' },
     { x: 3, edge: 1, to: 'playground' },
+    { x: 5.28, edge: 1, to: 'infirmary' },
   ],
   library: [{ x: 0, edge: 1, to: 'hall' }],
   cafeteria: [{ x: 0, edge: -1, to: 'hall' }],
   restroom: [{ x: 0, edge: 1, to: 'hall' }],
   playground: [{ x: 0, edge: -1, to: 'hall' }],
+  infirmary: [{ x: 0, edge: -1, to: 'hall' }],
 };
 export const DOOR_HALF = 0.92;
 
@@ -133,6 +148,8 @@ export function createWorld() {
     seatTime: 0,
     stickers: [],
     stage: 1,
+    discoveries: [],
+    npcChats: {},
   };
 }
 
@@ -148,7 +165,7 @@ export function move(world, x, z) {
   const player = world.player;
   player.moving = false;
   if ((!x && !z) || world.recess === 'seated' || world.recess === 'bell' || seatedAt(world.lunch) ||
-      world.stallTime || world.restroom?.seated || world.friends?.seat || world.playMotion) return;
+      world.stallTime || world.restroom?.seated || world.friends?.seat || world.playMotion || world.resting) return;
   if (player.room === 'cafeteria' && world.lunch && currentMeal(world.lunch).state === 'waiting') return;
   const distance = SPEED * STEP / Math.hypot(x, z);
   const nextX = player.x + x * distance;
@@ -265,8 +282,14 @@ export function reachable(world, target) {
     !obstacles[room].some((box) => intersects(x, z, tx, tz, box));
 }
 
-export function actionFor(world, id) {
-  const hand = heldItem(world);
+function routineAction(world, id, hand) {
+  const target = targetById[id];
+  if (target?.entry) {
+    if (world.stallTime || world.restroom?.seated || world.friends?.seat || world.playMotion || seatedAt(world.lunch) ||
+        ['seated', 'bell'].includes(world.recess)) return '';
+    return explorationAction(world, target, hand);
+  }
+  if (world.resting) return '';
   if (id === 'startRestroom') return !world.replay && canStartRestroom(world, hand) ? '3단계 시작하기' : '';
   if (id === 'startFriends' || world.friends) return world.playMotion ? '' : friendsAction(world, id, hand);
   if (world.lunch) {
@@ -280,7 +303,7 @@ export function actionFor(world, id) {
     if (hand === 'tray' && id === 'return') return '연습 식판 넣기';
     return lunchAction(world.lunch, id, hand) || '';
   }
-  if (id === 'daon') return '인사하기';
+  if (id === 'daon') return world.recess !== 'complete' ? '인사하기' : '';
   if (hand === 'bag') {
     if (id === 'desk') return '가방 걸기';
     if (id.endsWith('Desk')) return '이름표 보기';
@@ -299,12 +322,26 @@ export function actionFor(world, id) {
   return '';
 }
 
+export function actionFor(world, id) {
+  const hand = heldItem(world);
+  const target = targetById[id];
+  if (!target?.npc) return routineAction(world, id, hand);
+  if ((target.requiresFriends && !world.friends) || world.resting || world.stallTime || world.restroom?.seated ||
+      world.friends?.seat || world.playMotion ||
+      seatedAt(world.lunch) || ['seated', 'bell'].includes(world.recess) ||
+      target.routine.some((routine) => routineAction(world, routine, hand))) return '';
+  return '말 걸기';
+}
+
 export function nearby(world) {
   const { x, z, angle } = world.player;
   const score = ({ point: [tx, tz] }) => Math.hypot(tx - x, tz - z) -
     0.35 * (Math.sin(angle) * (tx - x) + Math.cos(angle) * (tz - z));
-  return targets.filter((target) => actionFor(world, target.id) && reachable(world, target))
-    .sort((a, b) => score(a) - score(b))
+  return targets.filter((target) => target.room === world.player.room && actionFor(world, target.id))
+    .map((target) => target.npc ? { ...target, point: target.point(world) } : target)
+    .filter((target) => reachable(world, target))
+    .sort((a, b) => Number(Boolean(a.npc)) - Number(Boolean(b.npc)) ||
+      Number(Boolean(a.entry)) - Number(Boolean(b.entry)) || score(a) - score(b))
     .map((target) => {
       if (!world.lunch || !['dish0', 'dish1'].includes(target.id)) return target;
       return { ...target, name: menus[mealIndex(world.lunch)][Number(target.id.at(-1))].name };
@@ -312,8 +349,17 @@ export function nearby(world) {
 }
 
 export function interact(world, id) {
-  const target = targetById[id];
-  if (!target || !reachable(world, target) || !actionFor(world, id)) return null;
+  const entry = targetById[id];
+  if (!entry || entry.room !== world.player.room || !actionFor(world, id)) return null;
+  const target = entry.npc ? { ...entry, point: entry.point(world) } : entry;
+  if (!reachable(world, target)) return null;
+  if (target.npc) {
+    const [x, z] = target.point;
+    world.player.angle = Math.atan2(x - world.player.x, z - world.player.z);
+    const { message, changed } = npcReaction(world, target.npc);
+    return { message: target.name + ' · ' + message, changed, animation: 'wave' };
+  }
+  if (target.entry) return explore(world, target);
   if (friendsAction(world, id, heldItem(world))) return useFriends(world, id);
   if (id === 'startRestroom') return startRestroom(world);
   if (world.restroom && !seatedAt(world.lunch) && restroomAction(world, id, heldItem(world))) return useRestroom(world, target);
@@ -327,7 +373,7 @@ export function interact(world, id) {
       return { message: dialogue.firstSticker, animation: 'wave', changed: true };
     }
     if (world.greeted) {
-      return { message: world.recess === 'complete' ? dialogue.goodbye : dialogue.checkIn, animation: 'wave' };
+      return { message: dialogue.checkIn, animation: 'wave' };
     }
     world.greeted = true;
     return { message: dialogue.morningHello, animation: 'wave', changed: true };

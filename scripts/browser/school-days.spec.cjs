@@ -119,7 +119,20 @@ async function progressRecord(page, edit) {
   }, edit);
 }
 
-async function firstQuest(page, input, reloadWithBag = false) {
+async function pressWorldPoint(page, [targetX, targetY, targetZ], { x: playerX, z: playerZ }, pointer = 'touch') {
+  // Project the visible object through the fixed-angle orthographic camera.
+  const { x, y, width, height } = await page.locator('#school').boundingBox();
+  const vertical = Math.min(4.65, Math.max(3.15, 3.75 * height / width));
+  const pixels = height / (2 * vertical);
+  const cameraZ = playerZ * 0.48 - 1.85;
+  const screenHeight = (targetY * 14 - (targetZ - cameraZ) * 10) / Math.hypot(10, 14);
+  const screenX = x + width / 2 + (targetX - playerX * 0.75) * pixels;
+  const screenY = y + height / 2 - screenHeight * pixels;
+  if (pointer === 'mouse') await page.mouse.click(screenX, screenY);
+  else await page.touchscreen.tap(screenX, screenY);
+}
+
+async function firstQuest(page, input, reloadWithBag = false, direct = false) {
   const action = page.locator('#action');
   const goal = page.locator('#goal');
   await expect(action).toBeDisabled();
@@ -138,6 +151,11 @@ async function firstQuest(page, input, reloadWithBag = false) {
   await input.move('down', 550);
   await input.move('left', 675);
   await expect(action).toBeDisabled(); // In range on the far side of the shelf, which blocks the action.
+  if (direct) {
+    await pressWorldPoint(page, [-2.55, 0.86, 4.15], { x: -2.55, z: 3.36 });
+    await expect(goal).toHaveText('입구 선반에서 가방 들기');
+    expect((await progressRecord(page)).current.data.items.bag).toBe('start');
+  }
   await input.move('right', 380);
   await input.move('down', 385);
   await input.move('left', 380);
@@ -172,7 +190,7 @@ async function route(page, room) {
   await expect(page.locator('#hint')).toHaveAttribute('aria-pressed', 'true');
 }
 
-async function remainingDay(page, { move, act }) {
+async function remainingDay(page, { move, act }, pointer) {
   const room = page.locator('#room');
   const action = page.locator('#action');
   const status = page.locator('#status');
@@ -217,10 +235,16 @@ async function remainingDay(page, { move, act }) {
   await move('left', 525);
   await expect(action).toContainText('식판 들기');
   await act();
+  let pickup;
+  if (pointer) {
+    await expect.poll(async () => (await progressRecord(page)).current.data.items.tray).toBe('hand');
+    pickup = (await progressRecord(page)).current.data.player;
+  }
   await move('right', 1050);
   await move('down', 315);
   await expect(action).toContainText('식판 넣기');
-  await act();
+  if (pointer) await pressWorldPoint(page, [1.72, 0.96, 1.44], { x: pickup.x + 3.99, z: pickup.z + 1.20 }, pointer);
+  else await act();
   await expect(status).toContainText('식판을 반납대에 넣었어요');
 
   await route(page, '운동장');
@@ -280,6 +304,7 @@ test('WebGL 2 school on the release subpath completes the first day by keyboard'
   expect(script.headers()['content-type']).toContain('text/javascript');
   await observeAudio(page);
   await start(page);
+  await expect(page.locator('#hint')).toHaveAttribute('aria-pressed', 'true');
   expect(await page.locator('canvas').evaluate((canvas) => {
     const gl = canvas.getContext('webgl2');
     return gl?.getParameter(gl.VERSION);
@@ -288,7 +313,7 @@ test('WebGL 2 school on the release subpath completes the first day by keyboard'
   await firstQuest(page, input);
   const textures = (await audioStarts(page)).filter(({ type }) => type === 'texture').map(({ duration }) => duration);
   expect(textures).toEqual(expect.arrayContaining([0.095, 0.18, 0.14])); // Shoes and handling the bag.
-  await remainingDay(page, input);
+  await remainingDay(page, input, 'mouse');
   expect(errors).toEqual([]);
 });
 
@@ -297,6 +322,8 @@ test.describe('320px touch controls', () => {
   test('taps the classroom floor to walk around the desk and greet the teacher', async ({ page }) => {
     await observeAudio(page);
     await start(page);
+    await expect(page.locator('#hint')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#status')).toHaveText('다온 선생님에게 가요. 바닥을 누르거나 방향키로 걸어요.');
     const canvas = page.locator('#school');
     const action = page.locator('#action');
     const { x, y, width, height } = await canvas.boundingBox();
@@ -316,9 +343,9 @@ test.describe('320px touch controls', () => {
     // Go around the desk and then tap the floor near the teacher.
     await tapFloor(0.26, 0.64);
     await tapFloor(0.43, 0.30);
-    await tapFloor(0.66, 0.52);
+    await tapFloor(0.57, 0.50);
     await expect(action).toContainText('인사하기');
-    await action.tap();
+    await pressWorldPoint(page, [0, 2.22, -3.7], { x: -0.9, z: -4.1 });
     await expect(page.locator('#goal')).toHaveText('입구 선반에서 가방 들기');
     const heardVoices = async () => (await audioStarts(page)).filter(({ type, peak }) => type === 'voice' && peak > 0.03);
     await expect.poll(async () => (await heardVoices()).length).toBe(1);
@@ -361,14 +388,85 @@ test.describe('320px touch controls', () => {
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(568);
     const input = await touch(page);
-    await firstQuest(page, input, true);
-    await remainingDay(page, input);
+    await firstQuest(page, input, true, true);
+    await remainingDay(page, input, 'touch');
     await page.setViewportSize({ width: 568, height: 320 });
     await page.clock.runFor(48);
     await expect(page.locator('#goal')).toHaveText('화장실 세면대에서 수도 틀기');
     const rotated = await action.boundingBox();
     expect(rotated.x + rotated.width).toBeLessThanOrEqual(568);
     expect(rotated.y + rotated.height).toBeLessThanOrEqual(320);
+  });
+
+  test('taps a nearby nurse, tries the infirmary objects and reopens the room offline', async ({ page, context }) => {
+    await start(page);
+    const input = await touch(page);
+    await firstQuest(page, input);
+    const goal = page.locator('#goal');
+    const room = page.locator('#room');
+    const action = page.locator('#action-name');
+    const status = page.locator('#status');
+    const saved = async () => (await progressRecord(page))?.current?.data;
+    await route(page, '양호실');
+    await expect(room).toHaveText('교실');
+    await input.move('left', 410);
+    await input.move('down', 1500);
+    await expect(room).toHaveText('복도');
+    await input.move('right', 2440);
+    await input.move('down', 1530);
+    await expect(room).toHaveText('양호실');
+    await expect(page.locator('#school')).not.toHaveAttribute('aria-busy', 'true');
+    await expect.poll(async () => (await saved())?.player.room).toBe('infirmary');
+    await page.clock.runFor(32);
+
+    const entry = (await saved()).player;
+    const nurseFace = [-0.6, 1.54, -1.42];
+    await pressWorldPoint(page, nurseFace, entry);
+    await expect(status).toHaveText('나래 선생님 가까이로 걸어가요. 바닥을 누르거나 방향키를 써요.');
+    expect((await saved()).discoveries).toEqual([]);
+    await input.move('down', 295);
+    await pressWorldPoint(page, nurseFace, { ...entry, z: entry.z + 1.1 });
+    const conversation = page.getByRole('dialog', { name: '나래 선생님' });
+    await expect(conversation).toContainText('도움이 필요하면');
+    await conversation.getByRole('button', { name: '계속하기' }).tap();
+    await expect.poll(async () => (await saved()).discoveries).toEqual(['nurse']);
+
+    const keys = keyboard(page);
+    await keys.move('down', 505);
+    await keys.move('left', 420);
+    await expect(action).toHaveText('잠깐 쉬기');
+    await keys.act();
+    await expect(action).toHaveText('일어나기');
+    await keys.move('right', 300);
+    await expect(action).toHaveText('일어나기');
+    await keys.act();
+    await expect(status).toContainText('일어났어요');
+    await keys.move('right', 1080);
+    await keys.move('up', 418);
+    await expect(action).toHaveText('키 재기');
+    await pressWorldPoint(page, [2.45, 1.3, -2.40], { x: 1.75, z: -1.53 });
+    await expect(status).toContainText('병아리 표시');
+    await keys.act();
+    await expect.poll(async () => (await saved()).discoveries).toEqual(['nurse', 'restBench', 'heightChart']);
+    await expect(goal).toHaveText('도서관에서 그림책 꺼내기');
+
+    await page.getByRole('button', { name: '설정' }).tap();
+    const download = page.locator('#offline-download');
+    await expect(download).toBeEnabled();
+    await download.tap();
+    await expect(page.locator('#offline-state')).toHaveText('오프라인 준비 완료');
+    await context.setOffline(true);
+    await page.reload();
+    await expect(status).toHaveText('학교생활을 이어서 해요.');
+    await expect(room).toHaveText('양호실');
+    await page.getByRole('button', { name: '일기' }).tap();
+    const diary = page.getByRole('dialog', { name: '몽이의 일기' });
+    await expect(diary.getByText(/^양호실 ·/)).toHaveCount(3);
+    await diary.getByRole('button', { name: '닫기' }).tap();
+    await keys.move('left', 645);
+    await keys.move('up', 560);
+    await expect(room).toHaveText('복도');
+    await expect(goal).toHaveText('도서관에서 그림책 꺼내기');
   });
 });
 
@@ -531,22 +629,162 @@ async function resumeEntrance(page) {
   await expect(page.locator('#goal')).toHaveText('화장실 세면대에서 수도 틀기');
 }
 
-async function useTarget(page, input, label, name) {
+async function selectTarget(page, input, label, name) {
   const action = page.locator('#action-name');
   const target = page.locator('#target-name');
   const selected = async () => await action.textContent() === label && (!name || await target.textContent() === name);
   for (let i = 0; i < 3 && !(await selected()) && await page.locator('#switch').isVisible(); i += 1) await input.next();
   if (name) await expect(target).toHaveText(name);
   await expect(action).toHaveText(label);
+}
+
+async function useTarget(page, input, label, name) {
+  await selectTarget(page, input, label, name);
   await input.act();
+}
+
+async function walkHallDoor(page, input, doorX, edge, name) {
+  const { x } = (await progressRecord(page)).current.data.player;
+  const dx = doorX - x;
+  if (Math.abs(dx) > 0.06) await input.move(dx < 0 ? 'left' : 'right', Math.round(Math.abs(dx) / 3.8 * 1000));
+  await input.move(edge < 0 ? 'up' : 'down', 1700);
+  await expect(page.locator('#room')).toHaveText(name);
+  await expect(page.locator('#school')).not.toHaveAttribute('aria-busy', 'true');
+  await expect.poll(async () => (await progressRecord(page)).current.data.player.room).not.toBe('hall');
+}
+
+const activate = (control, touchMode) => touchMode ? control.tap() : control.press('Enter');
+
+async function setExploration(page, enabled, touchMode) {
+  const settings = page.getByRole('button', { name: '설정' });
+  await activate(settings, touchMode);
+  const panel = page.getByRole('dialog', { name: '설정' });
+  const option = panel.getByRole('checkbox', { name: '자유 탐색' });
+  if ((await option.isChecked()) !== enabled) {
+    if (touchMode) await option.tap();
+    else await option.press('Space');
+  }
+  await expect(option).toBeChecked({ checked: enabled });
+  await activate(panel.getByRole('button', { name: '닫기' }), touchMode);
+  await expect(settings).toBeFocused();
+  await page.clock.runFor(32);
+}
+
+async function resumeFromExploration(page, touchMode) {
+  const { createLunch } = await import('../../site/games/school-days/lunch.mjs');
+  const legacy = structuredClone(entranceCheckpoint);
+  for (const record of [legacy.current, legacy.previous]) {
+    record.schemaVersion = 6;
+    record.data.discoveries = ['classSchedule'];
+  }
+  legacy.current.data.lunch = createLunch();
+  await openLegacySave(page, legacy);
+  const input = touchMode ? await touch(page) : keyboard(page);
+  const canvas = page.locator('#school');
+  const goal = page.locator('#goal');
+  const hint = page.locator('#hint');
+  const title = '화장실 세면대에서 수도 틀기';
+  await expect(goal).toHaveText(title);
+  await expect(hint).toHaveAttribute('aria-pressed', 'true');
+  const withFootsteps = await canvas.screenshot();
+  await setExploration(page, true, touchMode);
+  await expect(goal).toBeHidden();
+  await expect(hint).toBeHidden();
+  await expect(page.getByRole('heading', { name: '자유 탐색' })).toBeVisible();
+  expect(await canvas.screenshot()).not.toEqual(withFootsteps);
+  await setExploration(page, false, touchMode);
+  await expect(goal).toBeVisible();
+  await expect(goal).toHaveText(title);
+  await expect(hint).toHaveAttribute('aria-pressed', 'true');
+  expect(await canvas.screenshot()).toEqual(withFootsteps);
+
+  await setExploration(page, true, touchMode);
+  await walkHallDoor(page, input, 4, -1, '화장실');
+  await input.move('up', 550);
+  await input.move('left', 565);
+  await useTarget(page, input, '손 씻기 그림 보기', '손 씻기 그림판');
+  const saved = async () => (await progressRecord(page)).current;
+  const discoveries = ['classSchedule', 'washPictures'];
+  await expect.poll(saved).toMatchObject({ schemaVersion: 7, data: { discoveries, stickers: ['SD1'] } });
+  expect((await saved()).data.lunch).toEqual(legacy.current.data.lunch);
+
+  await page.reload();
+  await expect(page.locator('#status')).toHaveText('학교생활을 이어서 해요.');
+  await expect(goal).toBeHidden();
+  await expect(hint).toBeHidden();
+  await setExploration(page, false, touchMode);
+  await expect(goal).toBeVisible();
+  await expect(goal).toHaveText(title);
+  await expect(hint).toBeVisible();
+  await input.move('right', 1245);
+  await input.move('up', 345);
+  await useTarget(page, input, '수도 틀기');
+  await expect(goal).toHaveText('비누로 손 문지르기');
+  await expect.poll(saved).toMatchObject({ data: { discoveries, stickers: ['SD1'], lunch: { hands: 'wet' } } });
+}
+
+test('keyboard folds and restores quest footsteps and resumes a format-6 routine after reload', async ({ page }) => {
+  await resumeFromExploration(page, false);
+});
+
+test.describe('320px free exploration touch controls', () => {
+  test.use({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
+  test('touch folds and restores quest footsteps and resumes a format-6 routine after reload', async ({ page }) => {
+    await resumeFromExploration(page, true);
+  });
+});
+
+const lunchDetours = {
+  seasonalCard: { doorX: -3, edge: 1, room: '급식실', approach: [['right', 590], ['down', 390]],
+    name: '제철 채소 카드', action: '채소 카드 읽기', point: [2.67, 1.15, -2.268], player: { x: 2.24, z: -1.96 } },
+  libraryShelf: { doorX: 0, edge: -1, room: '도서관', approach: [['up', 1460], ['left', 710]],
+    name: '책 추천 카드', action: '추천 카드 읽기', point: [-2.28, 0.85, -2.46], player: { x: -2.7, z: -2.1 } },
+  washPictures: { doorX: 4, edge: -1, room: '화장실', approach: [['up', 550], ['left', 565]],
+    name: '손 씻기 그림판', action: '손 씻기 그림 보기', point: [-2.71, 1.15, 0.222], player: { x: -2.15, z: 0.85 } },
+};
+
+async function exploreLunchDetours(page, input, order, direct) {
+  const goal = page.locator('#goal');
+  const target = page.locator('#target-name');
+  const saved = async () => (await progressRecord(page)).current.data;
+  const found = [];
+  const back = { up: 'down', down: 'up', left: 'right', right: 'left' };
+  for (const id of order) {
+    const { doorX, edge, room, approach, name, action, point, player } = lunchDetours[id];
+    await walkHallDoor(page, input, doorX, edge, room);
+    for (const [way, ms] of approach) await input.move(way, ms);
+    if (id === 'libraryShelf') {
+      await expect(page.locator('#switch')).toBeVisible();
+      await selectTarget(page, input, '그림책 꺼내기', '식재료 그림책 선반');
+    }
+    if (direct) {
+      if (id === 'libraryShelf') {
+        await selectTarget(page, input, action, name);
+        await selectTarget(page, input, '그림책 꺼내기', '식재료 그림책 선반');
+        // Mong is in front of the center of the card. Its exposed edge is still tappable.
+        await pressWorldPoint(page, [-2.7, 0.85, -2.46], player);
+        expect((await saved()).discoveries).toEqual(found);
+        await expect(target).toHaveText('식재료 그림책 선반');
+      }
+      await pressWorldPoint(page, point, player);
+    } else {
+      await useTarget(page, input, action, name);
+    }
+    found.push(id);
+    await expect.poll(async () => (await saved()).discoveries).toEqual(found);
+    await expect(goal).toHaveText('화장실 세면대에서 수도 틀기');
+    expect((await saved()).stickers).toEqual(['SD1']);
+    for (const [way, ms] of [...approach].reverse()) await input.move(back[way], ms);
+    await input.move(edge < 0 ? 'down' : 'up', 360);
+    await expect(page.locator('#room')).toHaveText('복도');
+    await expect.poll(async () => (await saved()).player.room).toBe('hall');
+  }
 }
 
 async function washForLunch(page, input) {
   const { move } = input;
-  const { x } = (await progressRecord(page)).current.data.player;
-  await move('right', Math.round((4 - x) / 3.8 * 1000));
-  await move('up', 1700);
-  await expect(page.locator('#room')).toHaveText('화장실');
+  await expect.poll(async () => (await progressRecord(page)).current.data.stage).toBe(2);
+  await walkHallDoor(page, input, 4, -1, '화장실');
   await move('right', 680);
   await move('up', 895);
   await useTarget(page, input, '수도 틀기');
@@ -737,7 +975,11 @@ test('keyboard completes the lunch routine, tasting and asking about ingredients
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await resumeEntrance(page);
-  await lunchDay(page, keyboard(page), true);
+  const input = keyboard(page);
+  const discoveries = ['libraryShelf', 'seasonalCard', 'washPictures'];
+  await exploreLunchDetours(page, input, discoveries, false);
+  await lunchDay(page, input, true);
+  expect((await progressRecord(page)).current).toMatchObject({ schemaVersion: 7, data: { discoveries } });
   expect(errors).toEqual([]);
 });
 
@@ -747,7 +989,11 @@ test.describe('320px lunch touch controls', () => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await resumeEntrance(page);
-    await lunchDay(page, await touch(page), false);
+    const input = await touch(page);
+    const discoveries = ['seasonalCard', 'libraryShelf', 'washPictures'];
+    await exploreLunchDetours(page, input, discoveries, true);
+    await lunchDay(page, input, false);
+    expect((await progressRecord(page)).current).toMatchObject({ schemaVersion: 7, data: { discoveries } });
     expect(errors).toEqual([]);
   });
 });
@@ -1070,6 +1316,14 @@ async function resumeFriends(page, input, game) {
   await expect(ending).toContainText(game === 'ball' ? '서로에게 보냈어요' : '두 사람의 선');
   await expect.poll(async () => (await saved()).stickers).toEqual(['SD1', 'SD2', 'SD3', 'SD4']);
   await ending.getByRole('button', { name: '계속 둘러보기' }).click();
+  if (game === 'chalk') {
+    await move('right', 200);
+    await use('말 걸기', '구름');
+    await expect(page.locator('#status')).toContainText('나란히 앉아 그림책을 읽으니까');
+    await use('말 걸기', '구름');
+    await expect(page.locator('#status')).toContainText('또 만났네, 몽이야');
+    await move('left', 200);
+  }
 
   if (game === 'ball') {
     await move('up', 635);
@@ -1133,16 +1387,136 @@ async function resumeFriends(page, input, game) {
   }
 }
 
-test('keyboard resumes the SD-104 IndexedDB checkpoint and rolls the ball through both turns', async ({ page }) => {
+async function exploreAfterEnding(page, context, input, touchMode) {
+  const { move } = input;
+  const room = page.locator('#room');
+  const saved = async () => (await progressRecord(page)).current.data;
+  const use = (label, name) => useTarget(page, input, label, name);
+  const hall = async () => {
+    await expect(room).toHaveText('복도');
+    await expect.poll(async () => (await saved()).player.room).toBe('hall');
+  };
+  const enter = (x, edge, name) => walkHallDoor(page, input, x, edge, name);
+  const diary = page.getByRole('dialog', { name: '몽이의 일기' });
+  if (await diary.isVisible()) await activate(diary.getByRole('button', { name: '닫기' }), touchMode);
+  const before = await saved();
+  await setExploration(page, true, touchMode);
+  await expect(room).toHaveText('급식실');
+  await move('up', 228);
+  await move('right', 1180);
+  await move('up', 640);
+  await use('채소 카드 읽기', '제철 채소 카드');
+  await move('left', 570);
+  await move('up', 720);
+  await hall();
+
+  await enter(0, -1, '도서관');
+  await move('up', 1460);
+  await move('left', 710);
+  await use('추천 카드 읽기', '책 추천 카드');
+  await move('right', 710);
+  await move('down', 1800);
+  await hall();
+
+  await enter(4, -1, '화장실');
+  await move('up', 550);
+  await move('left', 565);
+  await use('손 씻기 그림 보기', '손 씻기 그림판');
+  await move('right', 565);
+  await move('down', 910);
+  await hall();
+
+  await enter(-4, -1, '교실');
+  await move('up', 1500);
+  await move('left', 440);
+  await move('up', 1450);
+  await move('left', 660);
+  await use('시간표 읽기', '교실 시간표');
+  await move('right', 660);
+  await move('down', 1520);
+  await move('right', 440);
+  await move('down', 1400);
+  await hall();
+
+  await enter(3, 1, '운동장');
+  await move('left', 870);
+  await move('down', 405);
+  await use('깃발 흔들기', '운동장 깃발');
+  await move('right', 870);
+  await move('up', 745);
+  await hall();
+
+  const conversation = page.getByRole('dialog', { name: '나래 선생님' });
+  const talk = async (line) => {
+    await use('인사하기', '나래 선생님');
+    await expect(conversation).toContainText(line);
+    await activate(conversation.getByRole('button', { name: '계속하기' }), touchMode);
+  };
+  await enter(5.28, 1, '양호실');
+  await move('down', 295);
+  await talk('도움이 필요하면');
+  await move('down', 505);
+  await move('left', 420);
+  await use('잠깐 쉬기', '휴식 벤치');
+  await use('일어나기', '휴식 벤치');
+  await move('right', 620);
+  await move('up', 500);
+  await talk('양호실을 둘러봤구나');
+  await move('up', 520);
+  await hall();
+  await enter(5.28, 1, '양호실');
+  await move('down', 295);
+  await talk('다시 왔구나');
+
+  const discoveries = ['seasonalCard', 'libraryShelf', 'washPictures', 'classSchedule', 'yardFlag', 'nurse', 'restBench'];
+  await expect.poll(saved).toMatchObject({ player: { room: 'infirmary' }, discoveries, npcChats: { narae: 'after' } });
+  const checkpoint = await saved();
+  expect(checkpoint).toMatchObject({ stage: 4, stickers: ['SD1', 'SD2', 'SD3', 'SD4'] });
+  expect(checkpoint.friends).toEqual(before.friends);
+
+  await activate(page.getByRole('button', { name: '설정' }), touchMode);
+  const download = page.locator('#offline-download');
+  await expect(download).toBeEnabled();
+  await activate(download, touchMode);
+  await expect(page.locator('#offline-state')).toHaveText('오프라인 준비 완료');
+  const launch = page.url();
+  await page.close();
+  await context.setOffline(true);
+  const reopened = await context.newPage();
+  await reopened.clock.install({ time });
+  await reopened.clock.pauseAt(new Date(time.getTime() + 1000));
+  await reopened.goto(launch);
+  await expect(reopened.locator('#status')).toHaveText('학교생활을 이어서 해요.');
+  await expect(reopened.locator('#room')).toHaveText('양호실');
+  await expect(reopened.locator('#goal')).toBeHidden();
+  await expect(reopened.locator('#hint')).toBeHidden();
+  expect((await progressRecord(reopened)).current.data).toEqual(checkpoint);
+  await activate(reopened.getByRole('button', { name: '일기', exact: true }), touchMode);
+  for (const label of ['가을 무', '추천 책', '손가락 사이', '시간표', '빨간 깃발', '나래 선생님', '휴식 벤치']) {
+    await expect(reopened.locator('#diary-entries')).toContainText(label);
+  }
+  await activate(reopened.getByRole('button', { name: '닫기' }), touchMode);
+  await setExploration(reopened, false, touchMode);
+  await expect(reopened.locator('#goal')).toBeVisible();
+  await expect(reopened.locator('#goal')).toContainText('성장 일기');
+}
+
+test('keyboard resumes SD-104, rolls both turns and revisits all six rooms after the ending', async ({ page, context }) => {
+  test.setTimeout(process.env.CI ? 360000 : 150000);
   await openLegacySave(page, friendsCheckpoint);
-  await resumeFriends(page, keyboard(page), 'ball');
+  const input = keyboard(page);
+  await resumeFriends(page, input, 'ball');
+  await exploreAfterEnding(page, context, input, false);
 });
 
 test.describe('320px friendship touch controls', () => {
   test.use({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
-  test('switches from ball to chalk by walking and draws with Gureum', async ({ page }) => {
+  test('switches from ball to chalk, draws with Gureum and revisits all six rooms after the ending by touch', async ({ page, context }) => {
+    test.setTimeout(process.env.CI ? 360000 : 150000);
     await openLegacySave(page, friendsCheckpoint);
-    await resumeFriends(page, await touch(page), 'chalk');
+    const input = await touch(page);
+    await resumeFriends(page, input, 'chalk');
+    await exploreAfterEnding(page, context, input, true);
   });
 });
 

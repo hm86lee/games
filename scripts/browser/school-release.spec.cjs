@@ -46,9 +46,11 @@ for (const basePath of ['/', '/games-preview/']) {
       const manifestPath = await page.locator('link[rel="manifest"]').getAttribute('href');
       const manifestUrl = new URL(manifestPath, direct);
       const manifestResponse = await request.get(manifestUrl.href);
+      expect(manifestResponse.ok()).toBe(true);
       expect(manifestResponse.headers()['content-type']).toContain('application/manifest+json');
       const manifest = await manifestResponse.json();
-      expect(new URL(manifest.start_url, manifestUrl).href).toBe(direct.href);
+      const start = new URL(manifest.start_url, manifestUrl);
+      expect(start.href).toBe(direct.href);
       expect(new URL(manifest.scope, manifestUrl).href).toBe(new URL('./', direct).href);
       expect(manifest.display).toBe('standalone');
       for (const { src } of manifest.icons) {
@@ -56,16 +58,22 @@ for (const basePath of ['/', '/games-preview/']) {
         expect(icon.ok()).toBe(true);
         expect(icon.headers()['content-type']).toBe('image/png');
       }
-      const model = await request.get(new URL('./models/mong.glb', direct).href);
-      expect(model.headers()['content-type']).toBe('model/gltf-binary');
-      expect((await model.body()).subarray(0, 4).toString()).toBe('glTF');
+      for (const room of ['mong', 'classroom', 'hall', 'infirmary']) {
+        const model = await request.get(new URL(`./models/${room}.glb`, direct).href);
+        expect(model.ok()).toBe(true);
+        expect(model.headers()['content-type']).toBe('model/gltf-binary');
+        expect((await model.body()).subarray(0, 4).toString()).toBe('glTF');
+      }
       const module = await request.get(new URL('./vendor/loaders/GLTFLoader.js', direct).href);
       expect(module.headers()['content-type']).toContain('text/javascript');
       expect(module.ok()).toBe(true);
       await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toBe(worker);
+      expect(await page.evaluate(async () => (await navigator.serviceWorker.ready).scope)).toBe(base.href);
       await page.getByRole('link', { name: '작은 놀이터' }).click();
       await expect(page).toHaveURL(home.href);
-      await page.goto(direct.href);
+      await page.goto(start.href);
+      await expect(page.locator('#status')).toContainText('다온 선생님에게 가요');
+      await page.reload();
       await expect(page.locator('#status')).toContainText('다온 선생님에게 가요');
     } finally {
       server.close();
