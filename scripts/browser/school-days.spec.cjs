@@ -43,15 +43,28 @@ function keyboard(page) {
 
 async function touch(page) {
   const cdp = await page.context().newCDPSession(page);
+  const offsets = { up: [0, -28], left: [-28, 0], right: [28, 0], down: [0, 28] };
+  async function drag(way) {
+    const canvas = page.locator('#school');
+    await expect(canvas).not.toHaveAttribute('aria-busy', 'true');
+    const { x, y, width, height } = await canvas.boundingBox();
+    const start = { x: x + width / 2, y: y + height / 3 };
+    const [dx, dy] = offsets[way];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove', touchPoints: [{ x: start.x + dx, y: start.y + dy }],
+    });
+  }
+  async function release(type = 'touchEnd') {
+    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [] });
+  }
   return {
+    drag,
+    release,
     move: async (way, ms) => {
-      await expect(page.locator('#school')).not.toHaveAttribute('aria-busy', 'true');
-      const { x, y, width, height } = await page.locator('[data-move="' + way + '"]').boundingBox();
-      await cdp.send('Input.dispatchTouchEvent', {
-        type: 'touchStart', touchPoints: [{ x: x + width / 2, y: y + height / 2 }],
-      });
+      await drag(way);
       await page.clock.runFor(ms);
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await release();
       await page.clock.runFor(32);
     },
     act: async () => {
@@ -259,6 +272,28 @@ test('WebGL 2 school on the release subpath completes the first day by keyboard'
 
 test.describe('320px touch controls', () => {
   test.use({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
+  test('taps the classroom floor to walk around the desk and greet the teacher', async ({ page }) => {
+    await start(page);
+    const canvas = page.locator('#school');
+    const action = page.locator('#action');
+    const { x, y, width, height } = await canvas.boundingBox();
+    const tapFloor = async (across, down) => {
+      await page.touchscreen.tap(x + width * across, y + height * down);
+      await page.clock.runFor(2600);
+    };
+    await expect(action).toBeDisabled();
+    // The direct line to the far side of the classroom crosses a desk.
+    await tapFloor(0.5, 0.24);
+    await expect(action).toBeDisabled();
+    // Go around the desk and then tap the floor near the teacher.
+    await tapFloor(0.26, 0.64);
+    await tapFloor(0.43, 0.30);
+    await tapFloor(0.66, 0.52);
+    await expect(action).toContainText('인사하기');
+    await action.tap();
+    await expect(page.locator('#goal')).toHaveText('입구 선반에서 가방 들기');
+  });
+
   test('carry the bag, resume and walk through the first school day', async ({ page }) => {
     await start(page);
     const action = page.locator('#action');
@@ -392,17 +427,10 @@ test.describe('school accessibility at 320px', () => {
 
     const input = await touch(page);
     await useTarget(page, input, '일어나기', '몽이 의자');
-    // Hold the pad, cancel it through the browser and verify the held style and movement stop.
-    const button = page.locator('[data-move="down"]');
-    const bounds = await button.boundingBox();
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Input.dispatchTouchEvent', {
-      type: 'touchStart', touchPoints: [{ x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }],
-    });
+    // Cancel the drag through the browser and verify movement stops within reach of the chair.
+    await input.drag('down');
     await page.clock.runFor(85);
-    await expect(button).toHaveAttribute('data-held', '');
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
-    await expect(button).not.toHaveAttribute('data-held', '');
+    await input.release('touchCancel');
     await page.clock.runFor(550);
     await expect(action).not.toBeDisabled();
     await page.keyboard.down('ArrowDown');

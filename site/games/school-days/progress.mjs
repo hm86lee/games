@@ -46,7 +46,7 @@ export function makeProgress(dialog, hooks) {
       if (dialog.open) dialog.close();
       if (recovered) channel?.postMessage(revision);
       const feedback = recovered ? '이전 정상 기록을 복구했어요.' : record ? '학교생활을 이어서 해요.' :
-        '방향 패드나 방향키로 다온 선생님에게 가요.';
+        '바닥을 누르거나 방향키로 다온 선생님에게 가요.';
       hooks.load(restore(record), feedback);
     } catch (error) {
       showReadError(error);

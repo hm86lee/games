@@ -349,6 +349,12 @@ export function makeView(canvas, assets, reduceMotion) {
     new THREE.MeshBasicMaterial({ color: 0xf6d068, side: THREE.DoubleSide }));
   marker.rotation.x = -Math.PI / 2;
   scene.add(marker);
+  const walkMarker = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.23, 24),
+    new THREE.MeshBasicMaterial({ color: 0x315d47, side: THREE.DoubleSide }));
+  walkMarker.rotation.x = -Math.PI / 2;
+  scene.add(walkMarker);
+  const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0));
+  const raycaster = new THREE.Raycaster();
   const footMaterial = new THREE.MeshBasicMaterial({ color: 0x487457 });
   const footGeometry = new THREE.CircleGeometry(1, 10);
   const feet = [];
@@ -377,7 +383,7 @@ export function makeView(canvas, assets, reduceMotion) {
     roomViews[id].root.visible = true;
   }
 
-  function render(world, active, path, dt) {
+  function render(world, active, path, dt, walkTarget) {
     const { room, x, z, angle, moving } = world.player;
     if (room !== drawnRoom) showRoom(room);
     if (canvas.clientWidth !== width || canvas.clientHeight !== height) {
@@ -563,6 +569,11 @@ export function makeView(canvas, assets, reduceMotion) {
 
     marker.visible = Boolean(active);
     if (active) marker.position.set(active.point[0], 0.027, active.point[1]);
+    walkMarker.visible = Boolean(walkTarget);
+    if (walkTarget) {
+      const edge = rooms[room].depth / 2 - 0.15;
+      walkMarker.position.set(walkTarget[0], 0.034, THREE.MathUtils.clamp(walkTarget[1], -edge, edge));
+    }
     while (feet.length < path.length) {
       const foot = new THREE.Mesh(footGeometry, footMaterial);
       foot.rotation.x = -Math.PI / 2;
@@ -596,7 +607,17 @@ export function makeView(canvas, assets, reduceMotion) {
     });
   }
 
-  return { render, pick, resetAnimation() {
+  function floorPoint(clientX, clientY) {
+    const bounds = canvas.getBoundingClientRect();
+    raycaster.setFromCamera(new THREE.Vector2(
+      (clientX - bounds.left) * 2 / bounds.width - 1,
+      1 - (clientY - bounds.top) * 2 / bounds.height,
+    ), camera);
+    const point = raycaster.ray.intersectPlane(floor, new THREE.Vector3());
+    return point && [point.x, point.z];
+  }
+
+  return { render, pick, floorPoint, resetAnimation() {
     stampTime = effectTime = 0;
     child.mixer.stopAllAction();
     playingFriend?.stop();

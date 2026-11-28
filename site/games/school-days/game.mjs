@@ -1,4 +1,4 @@
-import { actionFor, blocked, createWorld, doors, heldItem, interact, move, nearby, objective, reachable, rooms, routeTarget, STEP,
+import { actionFor, blocked, createWorld, DOOR_HALF, doors, heldItem, interact, move, nearby, objective, RADIUS, reachable, rooms, routeTarget, SPEED, STEP,
   targets, tickWorld } from './world.mjs';
 import { lunchDiary, QUEUE_WAIT, trayIds } from './lunch.mjs';
 import { restroomDiary, restroomGoal, restroomSticker } from './restroom.mjs';
@@ -29,8 +29,7 @@ const keys = new Map([
   ['arrowleft', 'left'], ['a', 'left'], ['arrowright', 'right'], ['d', 'right'],
 ]);
 const keyboard = new Set();
-const touch = new Map();
-const pad = [...document.querySelectorAll('[data-move]')];
+const dragThreshold = 8;
 const destinationGrid = 0.4;
 let activeId;
 let hintKey;
@@ -43,10 +42,11 @@ let carryTime = 0;
 let previousTime;
 let accumulator = 0;
 let destination;
+let walkTarget;
+let gesture;
 let guide;
 let audio;
 let progress;
-let tapTimer;
 let opening;
 let assets;
 let buildView;
@@ -92,9 +92,14 @@ const offline = connectOffline({
 
 function clearInput() {
   keyboard.clear();
-  touch.clear();
-  clearTimeout(tapTimer);
-  pad.forEach((button) => button.removeAttribute('data-held'));
+  gesture = undefined;
+  stopWalking();
+}
+
+function stopWalking() {
+  if (!walkTarget) return;
+  walkTarget = undefined;
+  needsDraw = true;
 }
 
 function message(text) {
@@ -136,6 +141,7 @@ function act() {
   const priorHand = heldItem(world);
   const result = interact(world, activeId);
   if (!result) return;
+  stopWalking();
   message(result.message);
   if (result.hint) hint.setAttribute('aria-pressed', 'true');
   if (result.clearGuide) guide = undefined;
@@ -228,6 +234,18 @@ function hintPath() {
   return footsteps;
 }
 
+function walkingDirection(keyX, keyZ) {
+  if (keyboard.size) return [keyX, keyZ];
+  if (gesture?.direction) return gesture.direction;
+  if (walkTarget) {
+    const dx = walkTarget[0] - world.player.x;
+    const dz = walkTarget[1] - world.player.z;
+    if (Math.hypot(dx, dz) > SPEED * STEP) return [dx, dz];
+    stopWalking();
+  }
+  return [0, 0];
+}
+
 function tick(time) {
   requestAnimationFrame(tick);
   if (paused()) {
@@ -238,12 +256,15 @@ function tick(time) {
   const dt = previousTime === undefined ? 0 : Math.min((time - previousTime) / 1000, 0.1);
   previousTime = time;
   accumulator += dt;
-  const wanted = new Set([...Array.from(keyboard, (key) => keys.get(key)), ...touch.values()]);
-  const x = Number(wanted.has('right')) - Number(wanted.has('left'));
-  const z = Number(wanted.has('down')) - Number(wanted.has('up'));
+  const wanted = new Set(Array.from(keyboard, (key) => keys.get(key)));
+  const keyX = Number(wanted.has('right')) - Number(wanted.has('left'));
+  const keyZ = Number(wanted.has('down')) - Number(wanted.has('up'));
   const { moving, angle, x: oldX, z: oldZ } = world.player;
   while (accumulator >= STEP) {
+    const [x, z] = walkingDirection(keyX, keyZ);
     const transition = move(world, x, z);
+    if (walkTarget && !transition?.entered &&
+        Math.hypot(x, z) - Math.hypot(walkTarget[0] - world.player.x, walkTarget[1] - world.player.z) < 0.001) stopWalking();
     accumulator -= STEP;
     const timed = tickWorld(world);
     if (timed) {
@@ -300,7 +321,7 @@ function tick(time) {
   if (!suspended && (needsDraw || animation || liningUp || social ||
       moving !== world.player.moving || angle !== world.player.angle ||
       oldX !== world.player.x || oldZ !== world.player.z)) {
-    view.render(world, focusTarget(), hintPath(), dt);
+    view.render(world, focusTarget(), hintPath(), dt, walkTarget);
     needsDraw = false;
   }
 }
@@ -325,34 +346,13 @@ function ringBell() {
   }
 }
 
-pad.forEach((button) => {
-  button.addEventListener('pointerdown', (event) => {
-    if (!view || paused() || event.button !== 0) return;
-    event.preventDefault();
-    button.setPointerCapture(event.pointerId);
-    touch.set(event.pointerId, button.dataset.move);
-    button.setAttribute('data-held', '');
-  });
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    button.addEventListener(type, (event) => {
-      touch.delete(event.pointerId);
-      if (![...touch.values()].includes(button.dataset.move)) button.removeAttribute('data-held');
-    });
-  }
-  button.addEventListener('click', (event) => {
-    if (!view || paused() || event.detail) return;
-    const synthetic = -1;
-    clearTimeout(tapTimer);
-    touch.set(synthetic, button.dataset.move);
-    tapTimer = setTimeout(() => touch.delete(synthetic), 115);
-  });
-});
-
 window.addEventListener('keydown', (event) => {
   if (!view || paused() || event.altKey || event.ctrlKey || event.metaKey) return;
   const key = event.key.toLowerCase();
   if (keys.has(key)) {
     event.preventDefault();
+    gesture = undefined;
+    stopWalking();
     if (!event.repeat) keyboard.add(key);
     if (event.target !== canvas && event.target !== document.body) canvas.focus({ preventScroll: true });
   } else if (key === 'enter' && [action, document.body, canvas].includes(event.target)) {
@@ -382,13 +382,53 @@ hint.addEventListener('click', () => {
   if (!enabled) destination = guide = undefined;
   needsDraw = true;
 });
+// Let pointer events handle the canvas so browser gestures cannot consume the next button tap.
+canvas.addEventListener('touchstart', (event) => event.preventDefault(), { passive: false });
+canvas.addEventListener('pointerdown', (event) => {
+  if (paused() || !view || !event.isPrimary || event.button !== 0) return;
+  event.preventDefault();
+  stopWalking();
+  gesture = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  canvas.setPointerCapture(event.pointerId);
+});
+
+canvas.addEventListener('pointermove', (event) => {
+  if (gesture?.id !== event.pointerId) return;
+  const dx = event.clientX - gesture.x;
+  const dz = event.clientY - gesture.y;
+  if (Math.hypot(dx, dz) > dragThreshold) gesture.direction = [dx, dz];
+  else if (gesture.direction) gesture.direction = [0, 0];
+});
+
+for (const type of ['pointercancel', 'lostpointercapture']) {
+  canvas.addEventListener(type, (event) => {
+    if (gesture?.id === event.pointerId) gesture = undefined;
+  });
+}
+
 canvas.addEventListener('pointerup', (event) => {
-  if (paused() || !view) return;
+  if (gesture?.id !== event.pointerId) return;
+  const { direction, x: startX, y: startY } = gesture;
+  gesture = undefined;
+  if (direction || paused() || Math.hypot(event.clientX - startX, event.clientY - startY) > dragThreshold) return;
   const target = view.pick(event.clientX, event.clientY, nearby(world));
   if (target) {
     focusTarget(target.id);
     needsDraw = true;
+    return;
   }
+  if (keyboard.size) return;
+  const point = view.floorPoint(event.clientX, event.clientY);
+  if (!point) return;
+  const [x, z] = point;
+  const { room } = world.player;
+  const { width, depth } = rooms[room];
+  const halfDepth = depth / 2;
+  const door = doors[room].find(({ x: center, edge }) =>
+    Math.abs(center - x) < DOOR_HALF - RADIUS && edge * z > halfDepth - 0.65 && edge * z < halfDepth + 0.35);
+  if (door) walkTarget = [door.x, door.edge * (halfDepth + 0.15)];
+  else if (Math.abs(x) < width / 2 && Math.abs(z) < halfDepth && !blocked(room, x, z)) walkTarget = [x, z];
+  needsDraw = true;
 });
 
 function openPanel(panel, trigger) {

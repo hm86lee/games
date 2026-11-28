@@ -102,30 +102,28 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   gap: 10px;
   padding: 0 4px;
 }
-.pad {
-  display: grid;
-  grid-template: repeat(2, 44px) / repeat(3, 44px);
-  gap: 3px;
-  touch-action: none;
-  user-select: none;
-}
-.pad button, #switch, #retry {
+.move-help { min-width: 0; font-size: calc(.875rem * var(--text-factor)); word-break: keep-all; }
+.move-help p { margin: 0; }
+.move-help .keys { margin-top: 4px; font-size: calc(.75rem * var(--text-factor)); }
+#switch, #retry {
   min-height: 44px;
   background: #f8faee;
   border: 1px solid #a8b9a8;
   border-radius: 12px;
   font-weight: 700;
 }
-.pad button[data-move="up"] { grid-column: 2; }
-.pad button[data-move="left"] { grid-row: 2; grid-column: 1; }
-.pad button[data-move="down"] { grid-row: 2; grid-column: 2; }
-.pad button[data-move="right"] { grid-row: 2; grid-column: 3; }
-.pad button[data-held], .pad button:active { background: #c0d7a7; }
-.interaction { min-width: 0; display: grid; gap: 4px; text-align: center; }
+.interaction {
+  flex: 0 1 44%;
+  min-width: 126px;
+  max-width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  text-align: center;
+}
 #action {
   display: grid;
   min-height: 60px;
-  min-width: 126px;
   align-content: center;
   gap: 1px;
   padding: 6px 10px;
@@ -138,8 +136,7 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 #action:disabled { background: #e1e9de; color: #405c4b; border-color: #bbc8b8; }
 #action { font-size: calc(1rem * var(--text-factor)); overflow-wrap: anywhere; }
 #action small { font-size: calc(.875rem * var(--text-factor)); font-weight: 600; }
-#switch { font-size: calc(.875rem * var(--text-factor)); }
-.keys { margin: 0; font-size: .75rem; }
+#switch { font-size: calc(.875rem * var(--text-factor)); overflow-wrap: anywhere; }
 dialog {
   width: min(440px, calc(100% - 20px));
   max-height: calc(100dvh - 20px);
@@ -202,6 +199,8 @@ dialog p:last-child { margin-bottom: 0; }
   .game { grid-template-columns: 1fr minmax(146px, 24%); grid-template-rows: auto auto minmax(0, 1fr); }
   .masthead, .goal { grid-column: 1 / -1; }
   .controls { flex-direction: column; justify-content: center; gap: 5px; padding: 0; }
+  .move-help { text-align: center; }
+  .interaction { flex: none; width: 100%; }
 }
 html[data-large-text="2"] #status {
   max-height: 48%;

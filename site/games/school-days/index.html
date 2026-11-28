@@ -25,7 +25,7 @@
       <button id="hint" type="button" aria-pressed="false">힌트</button>
     </section>
     <section class="stage" aria-label="3D 학교">
-      <canvas id="school" tabindex="-1" aria-label="몽이가 있는 3D 학교"></canvas>
+      <canvas id="school" tabindex="-1" aria-label="몽이가 있는 3D 학교" aria-describedby="move-help"></canvas>
       <p id="status" role="status">학교를 여는 중이에요.</p>
       <div id="unavailable" hidden>
         <p id="error-message"></p>
@@ -34,11 +34,9 @@
       </div>
     </section>
     <section class="controls" aria-label="몽이 조작">
-      <div class="pad" aria-label="이동">
-        <button type="button" data-move="up" aria-label="위로 이동">▲</button>
-        <button type="button" data-move="left" aria-label="왼쪽으로 이동">◀</button>
-        <button type="button" data-move="down" aria-label="아래로 이동">▼</button>
-        <button type="button" data-move="right" aria-label="오른쪽으로 이동">▶</button>
+      <div id="move-help" class="move-help">
+        <p>바닥을 톡 누르거나 화면을 끌어서 걸어요.</p>
+        <p class="keys">이동 방향키 / WASD · 행동 Enter · 대상 Q</p>
       </div>
       <div class="interaction">
         <button id="action" type="button" aria-keyshortcuts="Enter" disabled>
@@ -46,7 +44,6 @@
           <span id="action-name">다가가기</span>
         </button>
         <button id="switch" type="button" aria-keyshortcuts="Q" hidden>대상 바꾸기</button>
-        <p class="keys">이동 방향키 / WASD · 행동 Enter · 대상 Q</p>
       </div>
     </section>
   </main>

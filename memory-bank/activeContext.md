@@ -57,3 +57,9 @@
 - 놀이터 홈의 학교생활 카드와 게임의 홈 복귀 링크를 연결했습니다. 이후 현재 구현을 GitHub Pages에 배포하는 요청을 받았습니다. 배포 결과와 실제 주소는 Pages 워크플로에서 확인할 수 있습니다. iOS Safari와 Android Chrome의 실기기 검수는 남아 있습니다. [Pages 실행 기록](https://github.com/hm86lee/games/actions/workflows/pages.yml) · [HTTPS 및 AWS 조건](../docs/school-days/09-release-verification.md#sd-109-대상-https-검수)
 - 로컬 HTTPS의 `/`와 `/games-preview/`에서 홈 카드, 게임 직접 주소, 홈 복귀, 매니페스트 시작·범위, 아이콘, GLB·모듈 응답과 공용 서비스 워커를 확인했습니다. 최종 `npm run verify`는 Edge에서 단위 12개와 브라우저 21개가 통과했습니다. `dist/` 릴리스 `6e9675cf8260e67a0b22`는 60개 파일, 6,790,603바이트(6.48 MiB)입니다. [HTTPS 검사](../scripts/browser/school-release.spec.cjs)
 - `npm run ai -- status`는 SD-101을 실행 가능, SD-102부터 SD-109를 선행 검토 대기로 표시합니다. 구현은 로컬 작업 트리에 있고 `planning/tasks.json` 상태를 갱신하는 단계는 검토자에게 남겼습니다. 검토 때 실행 결과와 실기기 근거를 작업별로 대조합니다. [검토 절차](../docs/ai-harness.md)
+
+## 학교생활 화면 터치 이동
+
+- 모바일 방향 패드를 제거했습니다. 3D 장면의 바닥을 누르면 표시된 지점까지 걷고, 가구나 벽에 막히면 멈춥니다. 문턱을 눌러 출입할 수 있고 화면을 끌면 손가락을 뗄 때까지 해당 방향으로 걷습니다. 가까운 대상 선택과 행동 버튼, 방향키·WASD·Enter·Q 입력을 지원합니다. [조작 설계](../docs/school-days/07-technical-design.md#모바일-터치와-키보드)
+- Edge의 320×568에서 바닥을 눌러 책상을 돌아 다온 선생님에게 인사하고, 드래그와 행동 버튼으로 가방을 들어 같은 저장을 이어서 플레이했습니다. 568×320 회전과 드래그 취소도 확인했습니다. 다음 실기기 검수 때 iOS Safari와 Android Chrome에서 화면 터치 이동과 엔딩까지의 조작을 확인합니다. [브라우저 검사](../scripts/browser/school-days.spec.cjs)
+- Edge의 `npm run verify`에서 단위 12개와 브라우저 22개를 통과했습니다. 키보드 연속 플레이와 320×568 오프라인 터치 플레이로 네 장을 완료했습니다. `dist/` 릴리스 `5f6b33bc5577b86d1dee`는 60개 파일, 6.48 MiB입니다.
