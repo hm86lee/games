@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="토끼 부대를 배치하고 20번의 몬스터 침공을 막아요. 작은 놀이터의 타워 디펜스 게임.">
+  <meta name="theme-color" content="#152720">
+  <title>당근성 수비대 · 작은 놀이터</title>
+  <link rel="stylesheet" href="../../assets/styles.css">
+  <link rel="stylesheet" href="./defense.css">
+  <script defer src="./data.js"></script>
+  <script defer src="./engine.js"></script>
+  <script defer src="./field.js"></script>
+  <script defer src="./game.js"></script>
+</head>
+<body class="defense">
+  <header class="defense-header defense-shell">
+    <a class="defense-home" href="../../index.html"><span aria-hidden="true">←</span> 작은 놀이터</a>
+    <button type="button" id="help-open" class="quiet-button">게임 방법</button>
+  </header>
+
+  <main class="defense-shell">
+    <section class="defense-hero" aria-labelledby="game-title">
+      <div class="hero-copy">
+        <h1 id="game-title">당근성 수비대</h1>
+        <p>토끼 부대와 함께 20번의 침공을 막아요.</p>
+      </div>
+    </section>
+    <noscript><p class="no-script">게임을 하려면 브라우저에서 JavaScript를 켜 주세요.</p></noscript>
+
+    <div class="game-layout">
+      <aside class="barracks" aria-labelledby="barracks-title">
+        <div class="barracks-heading">
+          <h2 id="barracks-title">토끼 부대</h2>
+          <span id="best">최고 기록 0단계</span>
+        </div>
+        <div id="unit-list" class="unit-list" role="group" aria-label="배치할 토끼 고르기"></div>
+        <section class="selection-panel" aria-labelledby="selection-title">
+          <h3 id="selection-title"></h3>
+          <p id="selection-detail"></p>
+          <p id="selection-stats" class="selection-stats"></p>
+          <div id="tower-actions" class="tower-actions" hidden>
+            <button type="button" id="upgrade" class="quiet-button">강화</button>
+            <button type="button" id="sell" class="quiet-button">회수</button>
+          </div>
+        </section>
+      </aside>
+
+      <section class="battle-panel" aria-labelledby="battle-title">
+        <div class="battle-top">
+          <div>
+            <div class="stage-label" id="stage-label">1 / 20 단계</div>
+            <h2 id="battle-title">숲길의 첫 소동</h2>
+          </div>
+          <dl class="resources">
+            <div><span class="life-icon" aria-hidden="true">♥</span><dt>성문</dt><dd id="lives">15 / 15</dd></div>
+            <div><span class="coin-icon" aria-hidden="true">◆</span><dt>당근</dt><dd id="coins">125</dd></div>
+          </dl>
+        </div>
+
+        <div class="field" aria-label="전장">
+          <canvas id="field-art" width="900" height="520" aria-hidden="true"></canvas>
+          <canvas id="field-motion" width="900" height="520" aria-hidden="true"></canvas>
+          <div id="pads" class="pads" role="group" aria-label="배치 지점 12곳"></div>
+          <div id="battle-overlay" class="battle-overlay" hidden>
+            <div>
+              <strong id="overlay-title"></strong>
+              <p id="overlay-detail"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="battle-controls">
+          <div class="wave-brief">
+            <span id="phase-label" class="phase-label">배치 준비</span>
+            <span id="wave-detail"></span>
+          </div>
+          <div class="actions">
+            <button type="button" id="speed" class="quiet-button" aria-label="배속 변경, 현재 1배">1×</button>
+            <button type="button" id="wave-action" class="start-button">1단계 시작</button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <div class="game-footer">
+      <p id="notice" role="status">토끼궁수를 골라 전장의 + 지점에 배치하세요.</p>
+      <button type="button" id="reset-open" class="quiet-button">처음부터</button>
+    </div>
+  </main>
+
+  <dialog id="help-dialog" class="game-dialog" aria-labelledby="help-title">
+    <h2 id="help-title">당근성을 지키는 방법</h2>
+    <ol>
+      <li>토끼를 고르고 전장에 표시된 + 지점을 누르세요. 배치할 때 당근을 써요.</li>
+      <li>단계를 시작하면 토끼가 몬스터를 자동으로 공격해요. 몬스터가 성문에 도착하면 성문의 체력이 줄어요.</li>
+      <li>얻은 당근으로 새 토끼를 배치하거나 이미 배치한 토끼를 강화하세요. 포병은 3단계, 마법사는 6단계, 공주는 10단계부터 합류해요.</li>
+      <li>20단계까지 막으면 승리해요. 단계 시작 시점으로 다시 도전하거나 나중에 이어서 할 수 있어요.</li>
+    </ol>
+    <p>키보드로는 Tab을 눌러 이동하고 Enter 또는 Space로 선택할 수 있어요.</p>
+    <form method="dialog"><button class="start-button">닫기</button></form>
+  </dialog>
+
+  <dialog id="reset-dialog" class="game-dialog" aria-labelledby="reset-title">
+    <h2 id="reset-title">1단계부터 다시 할까요?</h2>
+    <p>현재 전장은 초기화돼요. 최고 기록은 남아요.</p>
+    <form method="dialog">
+      <button class="quiet-button" value="cancel" autofocus>취소</button>
+      <button class="start-button" value="reset">처음부터 시작</button>
+    </form>
+  </dialog>
+</body>
+</html>

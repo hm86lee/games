@@ -162,6 +162,7 @@ h1, h2, p { margin: 0; }
 }
 
 .home-meadow { height: clamp(12rem, 42vw, 21rem); }
+.game-cover { display: block; width: 100%; object-fit: cover; object-position: 50% 45%; }
 
 .meadow .rabbit-sprite {
   position: absolute;
