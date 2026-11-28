@@ -3,11 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="좋아하는 아기 토끼를 골라 먹이를 주고 함께 놀며 어른 토끼로 키워요.">
+  <meta name="description" content="아기 토끼와 정원에서 12주를 보내요. 매주 할 일과 정원 이야기에서 내린 선택에 따라 다른 어른 토끼가 돼요.">
   <title>토끼 키우기 | 작은 놀이터</title>
   <link rel="stylesheet" href="../../assets/styles.css">
-  <link rel="stylesheet" href="./garden.css">
-  <script src="./game.js" defer></script>
+  <link rel="stylesheet" href="./garden.css?v=2">
+  <script src="./story.js" defer></script>
+  <script src="./raising.js" defer></script>
+  <script src="./game.js?v=2" defer></script>
 </head>
 <body>
   <header class="site-header shell">
@@ -25,12 +27,14 @@
             <h2 id="rabbit-name">아기 토끼</h2>
             <p id="rabbit-stage">아기 토끼</p>
           </div>
+          <span id="season" class="season" hidden></span>
           <div id="rabbit" class="rabbit-sprite" data-coat="snow" data-stage="baby" aria-hidden="true"></div>
           <span class="meadow-flower flower-left" aria-hidden="true">✿</span>
           <span class="meadow-flower flower-right" aria-hidden="true">✿</span>
           <span id="reaction" class="reaction" aria-hidden="true"></span>
         </div>
         <p id="message" class="rabbit-message" role="status"></p>
+        <dl id="abilities" class="abilities" aria-label="토끼의 능력" hidden></dl>
       </section>
 
       <form id="adoption" class="panel adoption">
@@ -57,45 +61,60 @@
         <button class="primary-button adopt-button" type="submit">함께 살기</button>
       </form>
 
-      <section id="care" class="panel care" aria-labelledby="care-title" hidden>
-        <h2 id="care-title" tabindex="-1">토끼 돌보기</h2>
-        <p id="care-instruction" class="muted">세 가지 돌봄을 한 번씩 하면 한 칸 자라요.</p>
-
-        <div class="care-actions">
-          <button type="button" class="action feed" data-action="feed">
-            <span class="action-icon" aria-hidden="true">🌿</span> 먹이 주기 <span class="action-state" aria-hidden="true"></span>
-          </button>
-          <button type="button" class="action play" data-action="play">
-            <span class="action-icon" aria-hidden="true">🪀</span> 놀아 주기 <span class="action-state" aria-hidden="true"></span>
-          </button>
-          <button type="button" class="action rest" data-action="rest">
-            <span class="action-icon" aria-hidden="true">🌙</span> 쉬게 하기 <span class="action-state" aria-hidden="true"></span>
-          </button>
+      <section id="care" class="panel care" aria-label="정원에서 할 일" hidden>
+        <div class="chapter-bar">
+          <span id="week"></span>
+          <span id="energy"></span>
         </div>
 
-        <div class="growth">
-          <div class="growth-heading">
-            <label for="growth-progress">성장</label>
-            <span id="growth-count"></span>
+        <section id="plan" aria-labelledby="plan-title" hidden>
+          <h2 id="plan-title" tabindex="-1">이번 주에 뭐 할까?</h2>
+          <p class="muted">활동을 두 번 고르면 정원 이야기가 시작돼요.</p>
+          <ol id="schedule" class="schedule" aria-label="이번 주에 고른 활동"></ol>
+          <div id="activities" class="activity-list"></div>
+        </section>
+
+        <section id="story" class="story" aria-labelledby="story-title" hidden>
+          <div id="story-icon" class="story-icon" aria-hidden="true"></div>
+          <h2 id="story-title" tabindex="-1"></h2>
+          <p id="story-text" tabindex="-1"></p>
+          <div id="choices" class="choice-list"></div>
+          <button id="next-week" class="primary-button story-button" type="button" hidden>다음 주로</button>
+        </section>
+
+        <section id="ending" class="story ending" aria-labelledby="ending-title" hidden>
+          <div id="ending-icon" class="story-icon" aria-hidden="true"></div>
+          <h2 id="ending-title" tabindex="-1"></h2>
+          <p id="ending-text"></p>
+          <div class="after-story">
+            <p>정원에서 더 놀 수 있어요.</p>
+            <div id="after-activities" class="after-activities"></div>
           </div>
-          <progress id="growth-progress" max="5" value="0"></progress>
-          <ol class="growth-stages" aria-label="성장 단계">
-            <li data-milestone="baby">아기</li>
-            <li data-milestone="young">어린 토끼</li>
-            <li data-milestone="adult">어른</li>
-          </ol>
-        </div>
+        </section>
+
         <div class="save-row">
           <p id="save-info" class="muted">이 브라우저에 자동 저장돼요.</p>
           <button id="reset" class="text-button" type="button">새 토끼 만나기</button>
         </div>
       </section>
+
+      <div id="books" class="books" hidden>
+        <details class="panel book">
+          <summary>정원 일기 <span id="diary-count" class="muted"></span></summary>
+          <p id="empty-diary" class="muted">정원 이야기에서 고른 선택이 여기에 남아요.</p>
+          <ol id="diary" class="diary"></ol>
+        </details>
+        <details class="panel book">
+          <summary>결말 모음 <span id="ending-count" class="muted"></span></summary>
+          <ul id="ending-album" class="diary"></ul>
+        </details>
+      </div>
     </div>
 
     <dialog id="reset-dialog" class="reset-dialog" aria-labelledby="reset-title">
       <form method="dialog">
         <h2 id="reset-title">새 토끼를 만날까?</h2>
-        <p>새로 시작하면 지금 토끼와 함께한 기록이 지워져요.</p>
+        <p>지금 토끼의 일기가 지워져요. 발견한 결말은 모음에 남아요.</p>
         <div class="dialog-actions">
           <button type="submit" value="cancel" class="secondary-button" autofocus>계속 돌보기</button>
           <button type="submit" value="reset" class="primary-button">새로 시작</button>
