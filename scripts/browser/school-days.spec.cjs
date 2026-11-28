@@ -486,8 +486,10 @@ async function serveLunch(page, input, ask) {
   await page.clock.runFor(950);
   await move('up', 280);
   if (ask) {
+    await move('left', 120);
     await useTarget(page, input, '메뉴 살펴보기');
     await expect(page.locator('#status')).toContainText('깍두기');
+    await move('right', 120);
     await useTarget(page, input, '재료 묻기');
     await expect(page.locator('#status')).toContainText('무로 만들고');
   }
