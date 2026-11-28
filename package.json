@@ -8,7 +8,7 @@
   "scripts": {
     "preview": "node scripts/preview.cjs",
     "build": "node scripts/release.cjs",
-    "test": "node --test scripts/harness.test.cjs scripts/rabbit-defense.test.cjs scripts/school-days.test.cjs",
+    "test": "node --test scripts/harness.test.cjs scripts/rabbit-defense.test.cjs scripts/school-days.test.cjs scripts/cloud-kart.test.cjs",
     "test:browser": "playwright test",
     "verify": "npm run build && npm test && npm run test:browser",
     "ai": "node scripts/harness.cjs"

@@ -126,5 +126,15 @@
     "dependsOn": ["SD-108"],
     "scope": ["site/index.html", "scripts/browser/", "README.md", "docs/school-days/"],
     "acceptance": ["놀이터 홈의 게임 링크와 게임에서 홈으로 돌아오는 경로를 확인", "npm run verify 산출물로 대상 HTTPS 주소의 게임과 PWA 시작 경로를 확인할 수 있게 검수 절차 기록", "배포 크기를 기록하고 필요 시 동일 dist/를 AWS에서 검증하는 조건을 명시"]
+  },
+  {
+    "id": "CK-101",
+    "title": "구름섬 카트 구현과 공개",
+    "state": "done",
+    "kind": "code",
+    "dependsOn": [],
+    "scope": ["site/games/cloud-kart/", "site/index.html", "package.json", "scripts/cloud-kart.test.cjs", "scripts/browser/cloud-kart.spec.cjs", "scripts/browser/school-days.spec.cjs", "docs/cloud-kart.md"],
+    "acceptance": ["세 코스를 스프린트와 타임어택으로 완주하고 각 모드의 기록을 다시 열기", "키보드와 320px 터치 에뮬레이션에서 주행하고 드리프트, 아이템, 일시 정지 확인", "배포 빌드를 만들고 저장소 하위 주소에서 홈과 게임 사이를 이동"],
+    "evidence": "docs/cloud-kart.md#구현과-배포"
   }
 ]

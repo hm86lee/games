@@ -1347,8 +1347,8 @@ async function resumeFriends(page, input, game) {
   await move('left', 930);
   await move('down', 375);
   await use('함께 앉아도 되는지 묻기');
-  await move('up', 380);
-  await move('right', 310);
+  await move('up', 430);
+  await move('right', 395);
   await use('빈 의자에 앉기');
   await use('일어나기');
   await expect.poll(async () => (await saved()).friends.lunchVisit).toBe('done');
