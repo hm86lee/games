@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="좋아하는 아기 토끼를 골라 먹이를 주고 함께 놀며 어른 토끼로 키워요.">
+  <title>토끼 키우기 | 작은 놀이터</title>
+  <link rel="stylesheet" href="../../assets/styles.css">
+  <link rel="stylesheet" href="./garden.css">
+  <script src="./game.js" defer></script>
+</head>
+<body>
+  <header class="site-header shell">
+    <a class="brand" href="../../index.html"><span aria-hidden="true">✿</span> 작은 놀이터</a>
+    <a class="home-link" href="../../index.html">게임 목록</a>
+  </header>
+
+  <main class="shell garden-main">
+    <h1>토끼 키우기</h1>
+    <noscript><p>게임을 하려면 브라우저에서 JavaScript를 켜 주세요.</p></noscript>
+    <div id="garden" class="garden" hidden>
+      <section class="habitat" aria-labelledby="rabbit-name">
+        <div id="meadow" class="meadow habitat-meadow">
+          <div class="habitat-title">
+            <h2 id="rabbit-name">아기 토끼</h2>
+            <p id="rabbit-stage">아기 토끼</p>
+          </div>
+          <div id="rabbit" class="rabbit-sprite" data-coat="snow" data-stage="baby" aria-hidden="true"></div>
+          <span class="meadow-flower flower-left" aria-hidden="true">✿</span>
+          <span class="meadow-flower flower-right" aria-hidden="true">✿</span>
+          <span id="reaction" class="reaction" aria-hidden="true"></span>
+        </div>
+        <p id="message" class="rabbit-message" role="status"></p>
+      </section>
+
+      <form id="adoption" class="panel adoption">
+        <fieldset>
+          <legend>어떤 토끼를 만날까?</legend>
+          <div class="coat-options">
+            <label class="coat-option">
+              <input name="coat" type="radio" value="snow" checked>
+              <span class="coat-choice"><span class="rabbit-sprite" data-coat="snow" data-stage="baby" aria-hidden="true"></span>눈송이</span>
+            </label>
+            <label class="coat-option">
+              <input name="coat" type="radio" value="cookie">
+              <span class="coat-choice"><span class="rabbit-sprite" data-coat="cookie" data-stage="baby" aria-hidden="true"></span>쿠키</span>
+            </label>
+            <label class="coat-option">
+              <input name="coat" type="radio" value="cloud">
+              <span class="coat-choice"><span class="rabbit-sprite" data-coat="cloud" data-stage="baby" aria-hidden="true"></span>구름</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <label class="name-label" for="pet-name">토끼 이름 <span>(선택)</span></label>
+        <input id="pet-name" class="name-input" name="name" type="text" maxlength="12" placeholder="예: 토리" autocomplete="off">
+        <button class="primary-button adopt-button" type="submit">함께 살기</button>
+      </form>
+
+      <section id="care" class="panel care" aria-labelledby="care-title" hidden>
+        <h2 id="care-title" tabindex="-1">토끼 돌보기</h2>
+        <p id="care-instruction" class="muted">세 가지 돌봄을 한 번씩 하면 한 칸 자라요.</p>
+
+        <div class="care-actions">
+          <button type="button" class="action feed" data-action="feed">
+            <span class="action-icon" aria-hidden="true">🌿</span> 먹이 주기 <span class="action-state" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="action play" data-action="play">
+            <span class="action-icon" aria-hidden="true">🪀</span> 놀아 주기 <span class="action-state" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="action rest" data-action="rest">
+            <span class="action-icon" aria-hidden="true">🌙</span> 쉬게 하기 <span class="action-state" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <div class="growth">
+          <div class="growth-heading">
+            <label for="growth-progress">성장</label>
+            <span id="growth-count"></span>
+          </div>
+          <progress id="growth-progress" max="5" value="0"></progress>
+          <ol class="growth-stages" aria-label="성장 단계">
+            <li data-milestone="baby">아기</li>
+            <li data-milestone="young">어린 토끼</li>
+            <li data-milestone="adult">어른</li>
+          </ol>
+        </div>
+        <div class="save-row">
+          <p id="save-info" class="muted">이 브라우저에 자동 저장돼요.</p>
+          <button id="reset" class="text-button" type="button">새 토끼 만나기</button>
+        </div>
+      </section>
+    </div>
+
+    <dialog id="reset-dialog" class="reset-dialog" aria-labelledby="reset-title">
+      <form method="dialog">
+        <h2 id="reset-title">새 토끼를 만날까?</h2>
+        <p>새로 시작하면 지금 토끼와 함께한 기록이 지워져요.</p>
+        <div class="dialog-actions">
+          <button type="submit" value="cancel" class="secondary-button" autofocus>계속 돌보기</button>
+          <button type="submit" value="reset" class="primary-button">새로 시작</button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+</body>
+</html>
