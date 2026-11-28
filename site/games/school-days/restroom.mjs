@@ -1,9 +1,10 @@
 import { handStates, washAction, washGoal, washHands } from './lunch.mjs';
+import { dialogue } from './dialogue.mjs';
+export { restroomSticker } from './dialogue.mjs';
 
 export const stallCenters = [-2.25, -0.45];
 export const stallFront = -1.8;
 export const stallPause = 1.15;
-export const restroomSticker = '스스로 하고 도움도 청해요';
 export const restroomProps = {
   restroomBook: { room: 'library', start: [-2.19, 1.05, 0.59], table: [3.31, 0.89, 1.17], open: [3.31, 0.88, 1.17] },
 };
@@ -70,17 +71,17 @@ export function useRestroom(world, { id, point }) {
   switch (id) {
     case 'daon':
       restroom.phase = 'entrance';
-      return change('다온 선생님 · 그래, 다녀오렴. 복도에서 화장실 표지를 찾아보자.', {
+      return change(dialogue.restroomPermission, {
         animation: 'teacher',
       });
     case 'restroomHelp':
       return { message: {
-        report: '다온 선생님 · 복도 오른쪽에 화장실이 있단다. 먼저 다녀오겠다고 말해 줘.',
-        entrance: '다온 선생님 · 교실 문을 나가 복도 오른쪽의 발자국을 따라가 보렴.',
-        stall: '다온 선생님 · 발자국을 따라 화장실의 빈 칸으로 가 보렴.',
-        wash: '다온 선생님 · 화장실의 세면대까지 발자국을 따라가 보렴.',
-        exit: '다온 선생님 · 손을 다 씻었다면 화장실 문을 지나 복도로 나와 보렴.',
-        return: '다온 선생님 · 몽이 이름표가 있는 자리까지 발자국을 따라가 보렴.',
+        report: dialogue.restroomReport,
+        entrance: dialogue.restroomEntrance,
+        stall: dialogue.restroomStall,
+        wash: dialogue.restroomWash,
+        exit: dialogue.restroomExit,
+        return: dialogue.restroomSeat,
       }[restroom.phase], guide: restroom.phase === 'report' ? 'entrance' : 'objective', animation: 'teacher' };
     case 'busyStall':
       return { message: '사용 중이에요. 옆의 빈 칸까지 걸어가요.', guide: 'freeStall' };
@@ -99,9 +100,9 @@ export function useRestroom(world, { id, point }) {
     }
     case 'restroomBori':
       restroom.phase = 'sign';
-      return change('보리 · 반가워! 우리가 나온 복도에서 화장실 입구 표지를 찾아볼래?', { animation: 'bori' });
+      return change(dialogue.restroomRecess, { animation: 'bori' });
     case 'boriHelp':
-      return { message: '보리 · 운동장 문으로 나가서 복도 건너편의 발자국을 따라가 봐!', guide: 'objective', animation: 'bori' };
+      return { message: dialogue.restroomSign, guide: 'objective', animation: 'bori' };
     case 'classSeat':
       if (restroom.seated) {
         restroom.seated = false;
@@ -113,7 +114,7 @@ export function useRestroom(world, { id, point }) {
       restroom.phase = 'complete';
       restroom.seated = true;
       if (!world.stickers.includes('SD3')) world.stickers.push('SD3');
-      return change('다온 선생님 · 잘 돌아왔구나! ‘' + restroomSticker + '’ 스티커를 받았어요.', { animation: 'teacher' });
+      return change(dialogue.restroomSticker, { animation: 'teacher' });
     case 'restroomBook':
       restroom.book = 'hand';
       return change('화장실 그림책을 들었어요. 읽는 탁자로 가져가요.');
@@ -123,7 +124,7 @@ export function useRestroom(world, { id, point }) {
         '문 표시와 손 씻기 그림을 봤어요. 일기에도 담았어요.');
     case 'haesolHelp':
       restroom.sinkSign = 'asked';
-      return change('해솔 선생님 · 급식실 문을 나가 복도의 세면대 표지까지 발자국을 따라가 보렴.', { guide: 'sinkSign' });
+      return change(dialogue.sinkSign, { guide: 'sinkSign' });
   }
 }
 

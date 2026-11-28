@@ -1,3 +1,5 @@
+import { dialogue } from './dialogue.mjs';
+
 const target = (id, room, name, point, range = 0.9) => ({ id, room, name, point, range });
 export const friendTargets = [
   target('startFriends', 'classroom', '몽이 의자', [2.55, 2.18]),
@@ -97,7 +99,7 @@ export function useFriends(world, id) {
     world.friends = createFriends();
     const [x, z] = friendTarget.startFriends.point;
     Object.assign(world.player, { x, z, angle: Math.PI, moving: false });
-    return changed('다온 선생님 · 오늘은 친구가 좋아하는 것을 알아보자.', { hint: true });
+    return changed(dialogue.startFriends, { hint: true });
   }
   const f = world.friends;
   if (f.seat) {
@@ -105,13 +107,13 @@ export function useFriends(world, id) {
     return changed('자리에서 일어났어요.');
   }
   switch (id) {
-    case 'friendIntro': return { message: '다온 선생님 · 왼쪽의 단추에게 인사해 볼까?', guide: 'friendHello' };
+    case 'friendIntro': return { message: dialogue.findDanchu, guide: 'friendHello' };
     case 'friendHello':
       f.hello = 'walking';
-      return changed('단추 · 난 동물 그림책이 좋아. 저쪽에 있는 책을 같이 보러 가자!', { animation: 'wave', guide: 'friendInterest' });
+      return changed(dialogue.animalBooks, { animation: 'wave', guide: 'friendInterest' });
     case 'readGureum':
       f.reading = 'invited';
-      return changed('구름 · 마지막 쪽만 읽고 갈게. 선반에서 동물 그림책을 골라 탁자에 가져와 줄래?');
+      return changed(dialogue.chooseBook);
     case 'friendBook':
       f.friendBook = 'hand';
       return changed('그림책을 들었어요. 읽는 탁자로 가져가요.');
@@ -131,13 +133,13 @@ export function useFriends(world, id) {
     case 'playGureum':
       if (f.playBall === 'hand') {
         f.suggestion = true;
-        return changed('구름 · 오늘은 그림이 좋아. 분필 상자 건너편에 그림판이 있어.', { dialogue: true, guide: 'playBall' });
+        return changed(dialogue.preferChalk, { dialogue: true, guide: 'playBall' });
       }
       f.game = 'chalk';
-      return changed('구름 · 좋아! 그림판에 분필을 놓고 몽이부터 그려 봐.');
+      return changed(dialogue.acceptChalk);
     case 'playBori':
       f.game = 'ball';
-      return changed('보리 · 좋아! 시작선에 공을 놓으면 내가 받는 곳으로 갈게.');
+      return changed(dialogue.acceptBall);
     case 'ballLine':
     case 'chalkBoard': {
       const item = id === 'ballLine' ? 'playBall' : 'playChalk';
@@ -153,15 +155,15 @@ export function useFriends(world, id) {
       return changed('벤치에서 잠깐 쉬어요.', { animation: 'sit' });
     case 'eatDanchu':
       f.lunchVisit = 'asked';
-      return changed('단추 · 응, 내 옆에 빈 의자가 있어!', { guide: 'friendEatSeat' });
+      return changed(dialogue.lunchSeat, { guide: 'friendEatSeat' });
     case 'friendEatSeat':
       sit(world, id);
       f.lunchVisit = 'done';
       return changed('단추와 식탁에 나란히 앉았어요. 오늘 좋아한 놀이를 이야기했어요.', { animation: 'sit', clearGuide: true });
     case 'hallBori':
       f.sign = 'walking';
-      return changed('보리 · 화장실 표지까지 같이 걸어 줄래?', { guide: 'friendSign' });
-    case 'friendEnding': return { message: '다온 선생님 · 네 장의 스티커에 학교에서 한 일이 담겼구나!', ending: true };
+      return changed(dialogue.walkToSign, { guide: 'friendSign' });
+    case 'friendEnding': return { message: dialogue.growthDiary, ending: true };
   }
 }
 
@@ -202,7 +204,7 @@ export function friendsTick(world, step, at) {
   }
   if (room === 'hall' && f.sign === 'walking' && walkFriend(world, 'sign', step, true) && at('friendSign')) {
     f.sign = 'done';
-    return changed('보리 · 표지까지 같이 와 줘서 고마워!', { clearGuide: true });
+    return changed(dialogue.signThanks, { clearGuide: true });
   }
   if (room === 'playground' && f.playChalk === 'board' && f.turn === 0 && !world.playMotion) {
     world.chalkMotion = world.player.moving && at('chalkBoard') ? (world.chalkMotion ?? 0) + step : 0;

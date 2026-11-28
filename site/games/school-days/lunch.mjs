@@ -1,3 +1,5 @@
+import { dialogue } from './dialogue.mjs';
+
 export const menus = [
   [{ name: '달걀말이', picture: 'egg', reply: '달걀말이가 말랑말랑해요.' },
     { name: '당근 볶음', picture: 'carrot', reply: '당근에서 달콤한 냄새가 나요.' }],
@@ -6,6 +8,10 @@ export const menus = [
 ];
 
 const ingredients = ['달걀과 당근이 들어갔단다.', '깍두기는 무로 만들고, 김을 바삭하게 구웠단다.'];
+export const lunchDialogue = menus.map((menu, index) => ({
+  serve: '해솔 선생님 · ' + menu.map(({ name }) => name).join(', ') + ' 반찬이 있는 식판이란다. 식탁에 놓아 보자.',
+  ingredients: '해솔 선생님 · ' + ingredients[index],
+}));
 export const QUEUE_WAIT = 0.85;
 export const trayIds = ['lunchTray1', 'lunchTray2'];
 export const trail = [[0.15, -1.65], [-1.75, -0.7], [-3.4, -2.4]];
@@ -137,11 +143,11 @@ export function useLunch(world, { id, point }) {
       return change('단추 뒤에 섰어요. 앞 친구가 식판을 받을 때까지 기다려요.');
     case 'serve':
       meal.state = 'hand';
-      return change('해솔 선생님 · ' + menu.map(({ name }) => name).join(', ') + '이 있는 식판이란다. 식탁에 놓아 보자.');
+      return change(lunchDialogue[index].serve);
     case 'menu': return { message: '오늘의 메뉴 · ' + menu.map(({ name }) => name).join(', ') };
     case 'ingredients':
       meal.asked = true;
-      return change('해솔 선생님 · ' + ingredients[index]);
+      return change(lunchDialogue[index].ingredients);
     case 'lunchTable': {
       const before = meal.state;
       meal.state = { hand: 'table', table: 'seated', seated: 'finished', finished: 'packed' }[before];
@@ -168,8 +174,7 @@ export function useLunch(world, { id, point }) {
       sit(player, point, Math.PI);
       const fresh = !world.stickers.includes('SD2');
       if (fresh) world.stickers.push('SD2');
-      return change(fresh ? '다온 선생님 · 오후 수업을 시작하자! 급식 스티커를 받았어요.' :
-        '다온 선생님 · 오후 수업을 시작하자.', 'teacher');
+      return change(fresh ? dialogue.lunchSticker : dialogue.afternoonClass, 'teacher');
     }
     case 'foodBook':
       lunch.book = 'hand';
@@ -179,7 +184,7 @@ export function useLunch(world, { id, point }) {
       return change(lunch.book === 'table' ? '읽는 탁자에 그림책을 놓았어요.' : '달걀과 당근 그림이 나왔어요. 일기에서도 볼 수 있어요.');
     case 'bori':
       lunch.outing = 'invited';
-      return change('보리 · 반가워! 벤치에 앉거나 깃발을 따라 산책할래?', 'bori');
+      return change(dialogue.lunchRecess, 'bori');
     case 'lunchBench':
       if (lunch.seat === 'playground') {
         lunch.seat = null;

@@ -27,6 +27,25 @@ async function start(page, url = school) {
   await page.clock.runFor(32);
 }
 
+async function observeAudio(page) {
+  await page.addInitScript(() => {
+    window.schoolAudioStarts = [];
+    const startBuffer = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (time, offset, duration) {
+      const samples = this.buffer.getChannelData(0);
+      const end = Math.min(samples.length, (offset + duration) * this.buffer.sampleRate);
+      let peak = 0;
+      for (let i = Math.floor(offset * this.buffer.sampleRate); i < end; i += 128) {
+        peak = Math.max(peak, Math.abs(samples[i]));
+      }
+      window.schoolAudioStarts.push({ type: this.buffer.duration === 2 ? 'texture' : 'voice', duration, peak });
+      return startBuffer.apply(this, arguments);
+    };
+  });
+}
+
+const audioStarts = (page) => page.evaluate(() => window.schoolAudioStarts);
+
 function keyboard(page) {
   return {
     move: async (way, ms) => {
@@ -259,6 +278,7 @@ test('WebGL 2 school on the release subpath completes the first day by keyboard'
   const script = await request.get('./games/school-days/vendor/three.module.min.js');
   expect(script.ok()).toBe(true);
   expect(script.headers()['content-type']).toContain('text/javascript');
+  await observeAudio(page);
   await start(page);
   expect(await page.locator('canvas').evaluate((canvas) => {
     const gl = canvas.getContext('webgl2');
@@ -266,6 +286,8 @@ test('WebGL 2 school on the release subpath completes the first day by keyboard'
   })).toContain('WebGL 2');
   const input = keyboard(page);
   await firstQuest(page, input);
+  const textures = (await audioStarts(page)).filter(({ type }) => type === 'texture').map(({ duration }) => duration);
+  expect(textures).toEqual(expect.arrayContaining([0.095, 0.18, 0.14])); // Shoes and handling the bag.
   await remainingDay(page, input);
   expect(errors).toEqual([]);
 });
@@ -273,6 +295,7 @@ test('WebGL 2 school on the release subpath completes the first day by keyboard'
 test.describe('320px touch controls', () => {
   test.use({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
   test('taps the classroom floor to walk around the desk and greet the teacher', async ({ page }) => {
+    await observeAudio(page);
     await start(page);
     const canvas = page.locator('#school');
     const action = page.locator('#action');
@@ -282,9 +305,14 @@ test.describe('320px touch controls', () => {
       await page.clock.runFor(2600);
     };
     await expect(action).toBeDisabled();
+    expect(await audioStarts(page)).toEqual([]);
     // The direct line to the far side of the classroom crosses a desk.
     await tapFloor(0.5, 0.24);
     await expect(action).toBeDisabled();
+    const blocked = await audioStarts(page);
+    expect(blocked).toContainEqual(expect.objectContaining({ type: 'texture', duration: 0.095 }));
+    await page.clock.runFor(650);
+    expect(await audioStarts(page)).toEqual(blocked);
     // Go around the desk and then tap the floor near the teacher.
     await tapFloor(0.26, 0.64);
     await tapFloor(0.43, 0.30);
@@ -292,6 +320,38 @@ test.describe('320px touch controls', () => {
     await expect(action).toContainText('인사하기');
     await action.tap();
     await expect(page.locator('#goal')).toHaveText('입구 선반에서 가방 들기');
+    const heardVoices = async () => (await audioStarts(page)).filter(({ type, peak }) => type === 'voice' && peak > 0.03);
+    await expect.poll(async () => (await heardVoices()).length).toBe(1);
+
+    const settings = page.getByRole('button', { name: '설정' });
+    const effects = page.getByRole('checkbox', { name: '효과음' });
+    const voices = page.getByRole('checkbox', { name: '캐릭터 목소리' });
+    const settingsPanel = page.getByRole('dialog', { name: '설정' });
+    const close = settingsPanel.getByRole('button', { name: '닫기' });
+    await settings.tap();
+    await voices.uncheck();
+    await expect(effects).toBeChecked();
+    await close.tap();
+    await expect(settingsPanel).not.toBeVisible();
+    await action.tap();
+    await expect(page.locator('#status')).toContainText('무엇을 찾았니');
+    expect(await heardVoices()).toHaveLength(1);
+
+    await settings.tap();
+    await effects.uncheck();
+    await voices.check();
+    await page.keyboard.press('Escape');
+    await expect(settingsPanel).not.toBeVisible();
+    await expect(settings).toBeFocused();
+    await action.press('Enter');
+    await expect.poll(async () => (await heardVoices()).length).toBe(2);
+    const mutedEffects = await audioStarts(page);
+    await keyboard(page).move('down', 350);
+    expect(await audioStarts(page)).toEqual(mutedEffects);
+    await page.reload();
+    await settings.tap();
+    await expect(effects).not.toBeChecked();
+    await expect(voices).toBeChecked();
   });
 
   test('carry the bag, resume and walk through the first school day', async ({ page }) => {
@@ -1165,8 +1225,10 @@ test.describe('installed school offline package', () => {
       await page.close();
       await context.setOffline(true);
       const reopened = await context.newPage();
+      await observeAudio(reopened);
       await start(reopened, launch);
       await entireSchool(reopened, await touch(reopened), true, testInfo);
+      expect((await audioStarts(reopened)).some(({ type, peak }) => type === 'voice' && peak > 0.03)).toBe(true);
       const checkpoint = (await progressRecord(reopened)).current.data;
       await reopened.getByRole('button', { name: '닫기' }).click();
 

@@ -6,6 +6,11 @@ import { makeProgress } from './progress.mjs';
 import { friendItems, friendsDiary, friendSticker } from './friends.mjs';
 import { mergeDiary, replayChapter } from './replay.mjs';
 import { connectOffline } from './offline.mjs';
+import { schoolAudio } from './audio.mjs';
+
+const animationSounds = { water: 'water', soap: 'soap', dryer: 'dryer', taste: 'taste', stamp: 'stamp', sit: 'seat', ball: 'ball', chalk: 'chalk' };
+const actionSounds = { busyStall: 'latch', freeStall: 'latch', bench: 'seat', classSeat: 'seat', lunchBench: 'seat',
+  lunchTable: 'seat', friendBench: 'seat', friendEatSeat: 'seat', readingTable: 'book', restroomPages: 'book' };
 
 const byId = (id) => document.getElementById(id);
 const canvas = byId('school');
@@ -45,7 +50,7 @@ let destination;
 let walkTarget;
 let gesture;
 let guide;
-let audio;
+const sound = schoolAudio();
 let progress;
 let opening;
 let assets;
@@ -54,24 +59,31 @@ const prefetched = new Set();
 const preference = matchMedia('(prefers-reduced-motion: reduce)');
 const textSize = byId('text-size');
 const motion = byId('reduce-motion');
+const effects = byId('sound-effects');
+const voices = byId('character-voices');
 const paused = () => suspended || [map, diary, storage, ending, conversation, settings].some((panel) => panel.open);
 
 try {
   const stored = JSON.parse(localStorage.getItem('tiny-playground.school-days.settings') ?? '{}');
   if (['1', '1.5', '2'].includes(stored.text)) textSize.value = stored.text;
   motion.checked = stored.motion ?? preference.matches;
+  effects.checked = stored.effects !== false;
+  voices.checked = stored.voices !== false;
 } catch {
   motion.checked = preference.matches;
 }
 function applySettings() {
   document.documentElement.style.setProperty('--text-factor', textSize.value);
   document.documentElement.dataset.largeText = textSize.value;
+  sound.settings(effects.checked, voices.checked);
   needsDraw = true;
 }
 function saveSettings() {
   applySettings();
   try {
-    localStorage.setItem('tiny-playground.school-days.settings', JSON.stringify({ text: textSize.value, motion: motion.checked }));
+    localStorage.setItem('tiny-playground.school-days.settings', JSON.stringify({
+      text: textSize.value, motion: motion.checked, effects: effects.checked, voices: voices.checked,
+    }));
   } catch {
     // These settings still apply for the current visit.
   }
@@ -79,6 +91,15 @@ function saveSettings() {
 applySettings();
 textSize.addEventListener('change', saveSettings);
 motion.addEventListener('change', saveSettings);
+for (const option of [effects, voices]) {
+  option.addEventListener('change', () => {
+    saveSettings();
+    if (option.checked) {
+      unlockAudio();
+      if (option === effects) sound.cue('tap');
+    }
+  });
+}
 preference.addEventListener('change', () => { motion.checked = preference.matches; applySettings(); });
 byId('open-settings').addEventListener('click', (event) => openPanel(settings, event.currentTarget));
 const offline = connectOffline({
@@ -94,6 +115,7 @@ function clearInput() {
   keyboard.clear();
   gesture = undefined;
   stopWalking();
+  sound.walk(world.player.room, 0);
 }
 
 function stopWalking() {
@@ -104,6 +126,12 @@ function stopWalking() {
 
 function message(text) {
   status.textContent = text;
+  void sound.speak(text);
+}
+
+function unlockAudio() {
+  sound.unlock();
+  if (!world.greeted) sound.loadFirstVoice();
 }
 
 function focusTarget(preferred = activeId) {
@@ -139,8 +167,11 @@ function showEnding() {
 function act() {
   if (paused() || !view) return;
   const priorHand = heldItem(world);
+  const priorStickers = world.stickers.length;
+  const priorStage = world.stage;
   const result = interact(world, activeId);
   if (!result) return;
+  unlockAudio();
   stopWalking();
   message(result.message);
   if (result.hint) hint.setAttribute('aria-pressed', 'true');
@@ -155,17 +186,17 @@ function act() {
     guide = result.guide;
     hint.setAttribute('aria-pressed', 'true');
   }
-  if (result.animation) animationTime = view.animate(result.animation);
-  else if (priorHand !== heldItem(world)) animationTime = view.animate('reach');
-  if (result.animation === 'sit') {
-    clearInput();
-    try {
-      audio ??= new AudioContext();
-      audio.resume().catch(() => {});
-    } catch {
-      // The text and picture still show the bell.
-    }
-  }
+  const hand = heldItem(world);
+  const animation = result.animation;
+  if (animation) animationTime = view.animate(animation);
+  else if (priorHand !== hand) animationTime = view.animate('reach');
+  if (animation === 'sit') clearInput();
+  const cue = animation === 'friendTurn' ? world.friends.game : animationSounds[animation];
+  if (cue) sound.cue(cue);
+  else if (priorHand !== hand) sound.carry(hand ?? priorHand);
+  else sound.cue(actionSounds[activeId] ?? 'tap');
+  if (world.stickers.length > priorStickers) sound.cue('sticker');
+  if (world.stage !== priorStage) sound.cue('chapter');
   if (result.changed) save();
   if (result.dialogue) {
     byId('conversation-text').textContent = result.message;
@@ -262,18 +293,28 @@ function tick(time) {
   const { moving, angle, x: oldX, z: oldZ } = world.player;
   while (accumulator >= STEP) {
     const [x, z] = walkingDirection(keyX, keyZ);
+    const beforeX = world.player.x;
+    const beforeZ = world.player.z;
     const transition = move(world, x, z);
+    sound.walk(world.player.room, world.player.moving && !transition?.entered ?
+      Math.hypot(world.player.x - beforeX, world.player.z - beforeZ) : 0);
     if (walkTarget && !transition?.entered &&
         Math.hypot(x, z) - Math.hypot(walkTarget[0] - world.player.x, walkTarget[1] - world.player.z) < 0.001) stopWalking();
     accumulator -= STEP;
+    const inStall = world.stallTime > 0;
+    const playMotion = world.playMotion;
+    const priorStickers = world.stickers.length;
     const timed = tickWorld(world);
+    if (!playMotion && world.playMotion) sound.cue('chalk');
     if (timed) {
       clearInput();
       if (timed.message) message(timed.message);
       else {
         message('🔔 종이 울렸어요! 일어나서 교실로 돌아가요.');
-        ringBell();
+        sound.cue('bell');
       }
+      if (inStall) sound.cue('latch');
+      if (world.stickers.length > priorStickers) sound.cue('sticker');
       showGoal();
       if (timed.clearGuide) guide = undefined;
       save();
@@ -282,6 +323,8 @@ function tick(time) {
     }
     if (transition) {
       if (transition.entered) {
+        sound.stopVoice();
+        sound.cue('door');
         const name = rooms[transition.entered].name;
         const feedback = transition.message ?? (transition.entered === destination ? name + '에 도착했어요.' :
           name + '에 왔어요. 문과 바닥의 발자국을 살펴봐요.');
@@ -290,11 +333,13 @@ function tick(time) {
         clearInput();
         activeId = undefined;
       } else if (transition.dismissed) {
+        sound.cue('chapter');
         message('오늘의 급식 일과를 시작해요. 화장실 세면대에서 손을 씻어요.');
         destination = undefined;
         hint.setAttribute('aria-pressed', 'true');
       } else {
         message(transition.message);
+        sound.cue('tap');
       }
       showGoal();
       save();
@@ -331,21 +376,6 @@ function savingWhileCarrying() {
   return trayIds.includes(hand) || hand === 'restroomBook' || friendItems.includes(hand);
 }
 
-function ringBell() {
-  if (audio?.state !== 'running') return;
-  for (const [index, pitch] of [784, 988, 1175].entries()) {
-    const note = audio.createOscillator();
-    const volume = audio.createGain();
-    const start = audio.currentTime + index * 0.16;
-    note.frequency.value = pitch;
-    volume.gain.setValueAtTime(0.09, start);
-    volume.gain.exponentialRampToValueAtTime(0.001, start + 0.36);
-    note.connect(volume).connect(audio.destination);
-    note.start(start);
-    note.stop(start + 0.36);
-  }
-}
-
 window.addEventListener('keydown', (event) => {
   if (!view || paused() || event.altKey || event.ctrlKey || event.metaKey) return;
   const key = event.key.toLowerCase();
@@ -353,7 +383,10 @@ window.addEventListener('keydown', (event) => {
     event.preventDefault();
     gesture = undefined;
     stopWalking();
-    if (!event.repeat) keyboard.add(key);
+    if (!event.repeat) {
+      unlockAudio();
+      keyboard.add(key);
+    }
     if (event.target !== canvas && event.target !== document.body) canvas.focus({ preventScroll: true });
   } else if (key === 'enter' && [action, document.body, canvas].includes(event.target)) {
     event.preventDefault();
@@ -366,6 +399,7 @@ window.addEventListener('keydown', (event) => {
 window.addEventListener('keyup', (event) => keyboard.delete(event.key.toLowerCase()));
 window.addEventListener('blur', clearInput);
 document.addEventListener('visibilitychange', () => {
+  sound.visibility();
   clearInput();
   if (document.hidden && !paused() && world.player.moving && savingWhileCarrying()) save();
 });
@@ -376,6 +410,8 @@ action.addEventListener('click', act);
 switchTarget.addEventListener('click', switchFocus);
 hint.addEventListener('click', () => {
   if (paused() || !view) return;
+  unlockAudio();
+  sound.cue('tap');
   const enabled = hint.getAttribute('aria-pressed') !== 'true';
   hint.setAttribute('aria-pressed', String(enabled));
   if (enabled) message(destination || objective(world).target ? '바닥의 발자국을 따라가요.' : '지금 할 일을 화면에서 확인해요.');
@@ -387,6 +423,7 @@ canvas.addEventListener('touchstart', (event) => event.preventDefault(), { passi
 canvas.addEventListener('pointerdown', (event) => {
   if (paused() || !view || !event.isPrimary || event.button !== 0) return;
   event.preventDefault();
+  if (event.pointerType === 'mouse' || navigator.userActivation?.hasBeenActive) unlockAudio();
   stopWalking();
   gesture = { id: event.pointerId, x: event.clientX, y: event.clientY };
   canvas.setPointerCapture(event.pointerId);
@@ -408,6 +445,7 @@ for (const type of ['pointercancel', 'lostpointercapture']) {
 
 canvas.addEventListener('pointerup', (event) => {
   if (gesture?.id !== event.pointerId) return;
+  unlockAudio();
   const { direction, x: startX, y: startY } = gesture;
   gesture = undefined;
   if (direction || paused() || Math.hypot(event.clientX - startX, event.clientY - startY) > dragThreshold) return;
@@ -519,6 +557,7 @@ byId('ending-diary').addEventListener('click', () => {
 });
 
 function resetScene() {
+  sound.stopVoice();
   destination = guide = activeId = hintKey = undefined;
   animationTime = 0;
   view.resetAnimation();
@@ -630,6 +669,7 @@ try {
   progress = makeProgress(storage, {
     pause() {
       clearInput();
+      sound.stopVoice();
       for (const panel of [map, diary, ending, conversation, settings]) if (panel.open) panel.close();
     },
     load(next, feedback) {

@@ -3,6 +3,7 @@ import { createLunch, currentMeal, lunchAction, lunchGoal, lunchItemState, lunch
 import { canStartRestroom, findRestroomSign, restroomAction, restroomArrival, restroomGoal, restroomProps,
   restroomTargets, stallCenters, startRestroom, useRestroom } from './restroom.mjs';
 import { friendItems, friendProps, friendsAction, friendsGoal, friendsTick, friendTargets, useFriends } from './friends.mjs';
+import { dialogue } from './dialogue.mjs';
 
 export const STEP = 1 / 60;
 export const SPEED = 3.8;
@@ -176,7 +177,7 @@ export function move(world, x, z) {
         const meals = world.lunch?.meals;
         if (door.to === 'classroom' && meals?.[0].state === 'returned' && meals[1].state === 'locked') {
           meals[1].state = 'queue';
-          return { entered: door.to, message: '다온 선생님 · 다음 점심에는 깍두기와 김구이가 나온단다. 급식실로 가 보자.' };
+          return { entered: door.to, message: dialogue.secondLunch };
         }
         const message = world.restroom && restroomArrival(world, from, door.to);
         return message ? { entered: door.to, message } : { entered: door.to };
@@ -323,14 +324,13 @@ export function interact(world, id) {
     if (world.recess === 'returned') {
       world.recess = 'complete';
       world.stickers.push('SD1');
-      return { message: '다온 선생님 · 잘 돌아왔구나! 첫 학교생활 스티커를 받았어요.', animation: 'wave', changed: true };
+      return { message: dialogue.firstSticker, animation: 'wave', changed: true };
     }
     if (world.greeted) {
-      return { message: world.recess === 'complete' ? '다온 선생님 · 몽이야, 내일 또 만나!' :
-        '다온 선생님 · 몽이야, 오늘 학교에서 무엇을 찾았니?', animation: 'wave' };
+      return { message: world.recess === 'complete' ? dialogue.goodbye : dialogue.checkIn, animation: 'wave' };
     }
     world.greeted = true;
-    return { message: '다온 선생님 · 몽이야, 반가워! 입구 선반에서 네 가방을 찾아보자.', animation: 'wave', changed: true };
+    return { message: dialogue.morningHello, animation: 'wave', changed: true };
   }
   if (id === 'bag' || id === 'book' || id === 'tray') {
     world.items[id] = 'hand';
@@ -348,7 +348,7 @@ export function interact(world, id) {
   if (id === 'loan') {
     world.items.book = 'destination';
     world.libraryStamped = true;
-    return { message: '여울 선생님 · 대출 도장을 찍었단다. 그림책이 일기에 기록됐어요!', changed: true, animation: 'stamp' };
+    return { message: dialogue.libraryLoan, changed: true, animation: 'stamp' };
   }
   if (id === 'return') {
     world.items.tray = 'destination';
@@ -366,7 +366,7 @@ export function interact(world, id) {
       world.player.z = target.point[1];
       world.player.angle = Math.PI;
       world.player.moving = false;
-      return { message: '보리 · 같이 잠깐 쉬자. 종이 울리면 교실로 가자!', changed: true, animation: 'sit' };
+      return { message: dialogue.recessBench, changed: true, animation: 'sit' };
     }
     world.recess = 'stood';
     return { message: '일어났어요. 운동장 문을 지나 다온 선생님께 돌아가요.', changed: true };

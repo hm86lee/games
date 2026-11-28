@@ -1,5 +1,7 @@
 const { before, test } = require('node:test');
 const assert = require('node:assert/strict');
+const { stat } = require('node:fs/promises');
+const { join } = require('node:path');
 
 let worldRules;
 let saves;
@@ -8,6 +10,24 @@ before(async () => {
     import('../site/games/school-days/world.mjs'),
     import('../site/games/school-days/save.mjs'),
   ]);
+});
+
+test('every spoken school line has a bundled clip', async () => {
+  const [{ dialogue }, { lunchDialogue }, { voiceClips }] = await Promise.all([
+    import('../site/games/school-days/dialogue.mjs'),
+    import('../site/games/school-days/lunch.mjs'),
+    import('../site/games/school-days/voice-clips.mjs'),
+  ]);
+  assert.deepEqual(Object.keys(voiceClips).sort(), [...Object.values(dialogue), ...lunchDialogue.flatMap(Object.values)].sort());
+  const tracks = new Set();
+  for (const [track, offset, duration] of Object.values(voiceClips)) {
+    assert.ok(Number.isFinite(offset) && offset >= 0 && Number.isFinite(duration) && duration > 0);
+    tracks.add(track);
+  }
+  await Promise.all([...tracks].map(async (track) => {
+    const file = await stat(join(__dirname, '../site/games/school-days/voices', `${track}.mp3`));
+    assert.ok(file.isFile() && file.size > 0, track);
+  }));
 });
 
 function walk(world, x, z, ticks) {
