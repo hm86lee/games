@@ -3,7 +3,7 @@
 
   const game = globalThis.RabbitDefense;
   const { route, pads, units, enemies, waves, maxLives, startingCoins } = game;
-  const attackEffectDuration = .34;
+  const impactDuration = { archer: .14, cannon: .41, mage: .46, princess: .38, heal: .36 };
   const segments = [];
   let routeLength = 0;
 
@@ -53,6 +53,7 @@
       }),
       enemies: [],
       effects: [],
+      lastAttack: null,
       queue: [],
       spawned: 0,
       untilSpawn: 0,
@@ -124,9 +125,66 @@
 
   function spawn(run, kind) {
     const type = enemies[kind];
-    const scaling = 1 + (run.wave - 1) * .074 + Math.max(0, run.wave - 10) ** 2 * .023;
+    const lateWave = Math.max(0, run.wave - 10);
+    const scaling = 1 + (run.wave - 1) * .082 + lateWave * .31 + lateWave ** 2 * .036;
     const hp = Math.round(type.hp * scaling);
-    run.enemies.push({ kind, ...pointAt(0), hp, maxHp: hp, distance: 0, slow: 1, slowFor: 0 });
+    run.enemies.push({
+      kind, ...pointAt(0), hp, maxHp: hp, distance: 0, slow: 1, slowFor: 0, healIn: type.heal?.delay,
+    });
+  }
+
+  function impact(run, effect) {
+    const { kind, target, targetX, targetY, splash, damage } = effect;
+    const unit = units[kind];
+    const hits = [];
+    for (const enemy of splash ? run.enemies : [target]) {
+      if (enemy.hp <= 0 || (splash && !inRange(targetX, targetY, enemy, splash))) continue;
+      const type = enemies[enemy.kind];
+      const resistance = type.resistance?.[unit.damageType] ?? 0;
+      enemy.hp -= Math.max(1, Math.round(damage * (1 - resistance)));
+      if (unit.slow) {
+        enemy.slow = 1 - (1 - unit.slow) * (1 - (type.slowResistance ?? 0));
+        enemy.slowFor = 1.4;
+      }
+      if (enemy.hp <= 0) run.coins += type.reward;
+      if (kind === 'princess') hits.push({ x: enemy.x, y: enemy.y });
+    }
+    effect.target = null;
+    effect.hits = hits;
+    effect.time = impactDuration[kind];
+    effect.duration = effect.time;
+  }
+
+  function advanceEffects(run, elapsed) {
+    for (const effect of run.effects) {
+      effect.time -= elapsed;
+      if (!effect.target) continue;
+      if (effect.target.hp > 0 && effect.target.distance < routeLength) {
+        effect.targetX = effect.target.x;
+        effect.targetY = effect.target.y;
+      }
+      if (effect.time <= 0) impact(run, effect);
+    }
+    run.effects = run.effects.filter((effect) => effect.time > 0);
+  }
+
+  function healNearby(run, healer, elapsed) {
+    const heal = enemies[healer.kind].heal;
+    if (!heal || healer.hp <= 0) return;
+    healer.healIn -= elapsed;
+    if (healer.healIn > 0) return;
+    healer.healIn += heal.delay;
+    const hits = [];
+    for (const ally of run.enemies) {
+      if (ally === healer || ally.hp <= 0 || ally.hp >= ally.maxHp
+        || !inRange(healer.x, healer.y, ally, heal.range)) continue;
+      ally.hp = Math.min(ally.maxHp, ally.hp + Math.ceil(ally.maxHp * heal.fraction));
+      hits.push({ x: ally.x, y: ally.y });
+    }
+    if (hits.length) run.effects.push({
+      kind: 'heal', targetX: healer.x, targetY: healer.y, splash: heal.range, hits,
+      time: impactDuration.heal, duration: impactDuration.heal,
+    });
   }
 
   function attack(run, tower, pad, elapsed) {
@@ -139,17 +197,14 @@
       if (enemy.hp > 0 && inRange(x, y, enemy, range) && (!target || target.distance < enemy.distance)) target = enemy;
     }
     if (!target) return;
-    const unit = units[tower.kind];
-    for (const enemy of splash ? run.enemies : [target]) {
-      if (enemy.hp <= 0 || (splash && !inRange(target.x, target.y, enemy, splash))) continue;
-      enemy.hp -= damage;
-      if (unit.slow) {
-        enemy.slow = unit.slow;
-        enemy.slowFor = 1.4;
-      }
-      if (enemy.hp <= 0) run.coins += enemies[enemy.kind].reward;
-    }
-    run.effects.push({ kind: tower.kind, x, y, targetX: target.x, targetY: target.y, color: unit.color, splash, time: attackEffectDuration });
+    const { color, flight } = units[tower.kind];
+    const effect = {
+      kind: tower.kind, x, y, target, targetX: target.x, targetY: target.y,
+      color, damage, splash, time: flight, duration: flight,
+    };
+    if (flight === 0) impact(run, effect);
+    run.effects.push(effect);
+    run.lastAttack = effect;
     tower.cooldown = delay;
   }
 
@@ -179,14 +234,13 @@
       return;
     }
 
-    for (const effect of run.effects) effect.time -= elapsed;
-    run.effects = run.effects.filter((effect) => effect.time > 0);
+    advanceEffects(run, elapsed);
     run.towers.forEach((tower, pad) => { if (tower) attack(run, tower, pad, elapsed); });
     run.enemies = run.enemies.filter((enemy) => enemy.hp > 0);
+    run.enemies.forEach((enemy) => healNearby(run, enemy, elapsed));
 
-    if (run.spawned === run.queue.length && run.enemies.length === 0) {
+    if (run.spawned === run.queue.length && run.enemies.length === 0 && run.effects.length === 0) {
       run.coins += wave.reward;
-      run.effects = [];
       if (run.wave === waves.length) {
         run.phase = 'won';
       } else {
@@ -223,6 +277,6 @@
   }
 
   Object.assign(game, {
-    openRun, stats, canEdit, place, upgrade, refund, canSell, sell, startWave, tick, snapshot, validCheckpoint, attackEffectDuration,
+    openRun, stats, canEdit, place, upgrade, refund, canSell, sell, startWave, tick, snapshot, validCheckpoint,
   });
 })();

@@ -30,3 +30,17 @@
 Use case: illustration-story. Asset type: a single square four-cell 2×2 portrait atlas for a Korean cozy fantasy tower defense mobile game called Carrot Castle. Exact four equal quadrants, no gaps or grid drawn, each self-contained square with a different softly glowing dark green, terracotta, plum, warm ocher respective backdrop. Center a charming original rabbit head and upper shoulders in each cell, at the same size with generous 12% margins and ear tips fully visible, front or three-quarter view, strong readable shapes at 32 pixels. Top left: cream rabbit woodland archer, tiny sage green leaf hood and bow shape behind. Top right: warm tan floppy-eared rabbit acorn-cannon engineer, small warm leather cap. Bottom left: lavender rabbit star wizard, deep indigo pointed cap with gold star. Bottom right: ivory regal rabbit princess, small golden crown and berry red velvet collar. Rich hand painted gouache, detailed joyful commercial-quality storybook game art, gentle expressions, distinct and coherent. No text, no labels, no brands, no watermark. One square atlas with portraits centered at the exact quadrant centers.
 
 </details>
+
+## 당근성 수비대 난이도 개편
+
+2026-11-29에 Edge 158의 1440×960 화면에서 새 브라우저 프로필로 첫 배치부터 20단계까지 실제 게임 화면을 조작했다. 전투 프레임에 시간을 공급해 고정 간격으로 진행했고, 아래 전투 시간은 배속과 준비 시간을 제외한 게임 내 시간이다. 첫 배치 시간은 게임을 연 뒤 자동 입력이 배치를 마칠 때까지이며, 사람의 첫 플레이 소요 시간은 PRD 관찰에서 따로 측정한다.
+
+| 빌드 | 첫 배치 | 3단계까지 누적 전투 시간 | 20단계까지 누적 전투 시간 | 남은 성문 체력 |
+| --- | ---: | ---: | ---: | ---: |
+| 기존 `b86acc4` | 0.99초 | 56.4초 | 496.4초 | 15/15 |
+| 개편 빌드 | 1.20초 | 59.0초 | 665.6초 | 12/15 |
+
+- 기존 혼합 배치는 전 구간을 체력 손실 없이 지켰다. 궁수만 배치하는 대조 실험은 기존 18단계, 개편 후 12단계에서 실패했다. 2단계부터 적을 더 밀집하게 보내고, 6–9단계에 방어·저항·회복·감속 저항을 순차적으로 도입했다. 11단계 이후 체력 증가폭을 키워 후반에도 배치와 강화에 따른 결과가 갈리게 했다.
+- 같은 고정 시간 간격에서 3·7번 지점으로 시작한 혼합 배치는 체력 12, 1·3번 지점으로 시작한 혼합 배치는 체력 8로 완주했다. 첫 번째 순서는 기존 브라우저 배치를 바탕으로 순서를 조정했다. 개편 후 두 배치·강화 순서는 단위 테스트에서 재현한다. [재현 순서](../scripts/rabbit-defense.test.cjs)
+- Edge에서 포병의 포물선과 착탄, 마법사의 불덩이와 범위 화염, 공주의 번개와 주변 타격을 확인했다. 키보드로 공략을 열고, 320×568 터치에서 20단계 저장 복원·공략·2배속 전투·일시정지·다시 열기를 확인했다. 모션 감소와 오프라인 실행도 검증했다. [브라우저 검사](../scripts/browser/playground.spec.cjs)
+- 물리 방어와 마법 저항, 적 정보는 《Kingdom Rush》를 참고했다. 회복형 적과 후반부에 강한 적을 섞는 구성은 《Bloons TD 5》를 참고했다. [Ironhide 전투 가이드](https://support.ironhidegames.com/support/solutions/articles/4000223666-armor-types-breakdown-kingdom-rush-battles-guide) · [Ironhide 게임 소개](https://www.kingdomrush.com/kingdom-rush-presskit) · [Ninja Kiwi 게임 소개](https://store.steampowered.com/app/306020/Bloons_TD_5/)

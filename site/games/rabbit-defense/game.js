@@ -21,6 +21,7 @@
   const bossAlert = byId('boss-alert');
   const waveProgress = byId('wave-progress');
   const soundButton = byId('sound');
+  const waveEnemies = byId('wave-enemies');
   const unitCards = Object.entries(units).map(([kind, unit]) => makeUnitCard(kind, unit));
   const padButtons = pads.map(([x, y], index) => makePad(x, y, index));
 
@@ -248,6 +249,23 @@
     }
   }
 
+  function renderWaveIntel() {
+    if (waveEnemies.dataset.wave === String(run.wave)) return;
+    const wave = waves[run.wave - 1];
+    waveEnemies.replaceChildren(...Object.entries(wave.groups).map(([kind, count]) => {
+      const enemy = enemies[kind];
+      const entry = document.createElement('div');
+      const name = document.createElement('dt');
+      const tip = document.createElement('dd');
+      name.style.setProperty('--enemy-color', enemy.color);
+      name.textContent = `${enemy.name} ${count}마리`;
+      tip.textContent = enemy.tip;
+      entry.append(name, tip);
+      return entry;
+    }));
+    waveEnemies.dataset.wave = run.wave;
+  }
+
   function draw() {
     const pad = previewPad ?? selectedPad;
     const tower = run.towers[pad];
@@ -287,6 +305,7 @@
 
   function render() {
     renderBattle();
+    renderWaveIntel();
     renderPads();
     renderUnits();
     renderSelection();
@@ -328,7 +347,7 @@
     const step = 1 / 60;
     const { lives, coins, spawned } = run;
     const count = run.enemies.length;
-    const previousAttack = run.effects.at(-1);
+    const previousAttack = run.lastAttack;
     while (accumulator >= step && run.phase === 'active') {
       game.tick(run, step);
       accumulator -= step;
@@ -366,7 +385,7 @@
         game.audio.play('breach');
         message(`몬스터가 성문에 도착했어요. 남은 성문 체력 ${run.lives}.`);
       }
-      const latestEffect = run.effects.at(-1);
+      const latestEffect = run.lastAttack;
       if (latestEffect && latestEffect !== previousAttack) game.audio.play(latestEffect.kind, true);
       draw();
       frameRequest = requestAnimationFrame(frame);

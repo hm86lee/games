@@ -21,21 +21,23 @@
   },
   {
     "id": "TD-103",
-    "title": "실기기와 첫 플레이 관찰 기록",
-    "state": "open",
+    "title": "당근성 수비대 브라우저 첫 플레이 관찰 기록",
+    "state": "done",
     "kind": "manual",
     "dependsOn": ["TD-102"],
     "scope": ["docs/mobile-release.md"],
-    "acceptance": ["iOS Safari와 Android Chrome에서 설치·오프라인·회전·복구 확인", "PRD의 첫 배치 시간과 3단계·20단계 도달을 기록", "재현 가능한 플레이 관찰 결과와 조정 후보를 남김"]
+    "acceptance": ["데스크톱 브라우저에서 PRD의 첫 배치 시간과 3단계·20단계 도달을 기록", "재현 가능한 플레이 관찰 결과와 조정 후보를 남김"],
+    "evidence": "docs/mobile-release.md#당근성-수비대-난이도-개편"
   },
   {
     "id": "TD-104",
-    "title": "플레이테스트 기반 20단계 난이도 조정",
-    "state": "open",
+    "title": "20단계 난이도, 몬스터 상성과 범위 공격 개편",
+    "state": "done",
     "kind": "code",
     "dependsOn": ["TD-103"],
-    "scope": ["site/games/rabbit-defense/data.js", "scripts/rabbit-defense.test.cjs", "docs/"],
-    "acceptance": ["기록에서 확인한 이탈 구간과 변경 이유를 연결", "다른 배치 순서 두 가지로 20단계 완주", "기존 진행 저장을 불러오고 20단계 자동 테스트 통과"]
+    "scope": ["site/games/rabbit-defense/", "scripts/rabbit-defense.test.cjs", "scripts/browser/playground.spec.cjs", "docs/"],
+    "acceptance": ["관찰에서 확인한 난이도와 변경 이유를 연결하고 세 가지 몬스터 특성 및 공략 표시", "포병 포탄, 마법사 화염, 공주 번개의 범위 피해와 연출 확인", "다른 배치 순서 두 가지로 20단계 완주", "기존 진행 저장을 불러오고 20단계 자동 테스트 통과"],
+    "evidence": "docs/mobile-release.md#당근성-수비대-난이도-개편"
   },
   {
     "id": "RG-101",

@@ -112,11 +112,56 @@ test('a returning 5th-wave player sees the boss warning and keeps campaign progr
   await page.reload();
   await expect(page.locator('#guide')).toBeHidden();
   await page.getByRole('button', { name: '5단계 시작' }).click();
-  await page.clock.runFor(8400);
+  await page.clock.runFor(10500);
   await expect(page.locator('#boss-alert')).toBeVisible();
   await page.clock.runFor(15000);
   await expect(page.getByRole('button', { name: '6단계 시작' })).toBeVisible();
   await page.reload();
   await expect(page.locator('#best')).toHaveText('최고 기록 5단계');
   await expect(page.getByRole('button', { name: '6단계 시작' })).toBeVisible();
+  await page.locator('#wave-intel summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText(/물리 피해 40% 감소/)).toBeVisible();
+});
+
+test('320px touch shows late-wave counters and resumes an existing four-unit defense', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
+  try {
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.clock.install();
+    await page.goto(defense);
+    const towers = [
+      { kind: 'cannon', level: 2 }, { kind: 'mage', level: 1 }, { kind: 'princess', level: 1 },
+      ...Array(8).fill(null), { kind: 'archer', level: 2 },
+    ];
+    const checkpoint = { wave: 20, lives: 11, coins: 240, towers };
+    await page.evaluate((saved) => {
+      localStorage.setItem('tiny-playground.rabbit-defense.v1', JSON.stringify({ checkpoint: saved, best: 19 }));
+      localStorage.setItem('tiny-playground.rabbit-defense.sound', 'off');
+    }, checkpoint);
+    await page.reload();
+    await expect(page.locator('#coins')).toHaveText('240');
+    await expect(page.locator('#lives')).toHaveText('11 / 15');
+    await expect(firstPad(page)).toHaveAccessibleName(/토끼공주 1레벨/);
+    await page.locator('#wave-intel summary').tap();
+    await expect(page.getByText(/마법 피해 55% 감소/)).toBeVisible();
+    await expect(page.getByText(/가까운 아군의 체력/)).toBeVisible();
+    await expect(page.getByText(/감속 효과가 75%/)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await page.locator('#wave-intel summary').tap();
+    await page.locator('#speed').tap();
+    await page.getByRole('button', { name: '20단계 시작' }).tap();
+    await page.clock.runFor(4700);
+    await page.getByRole('button', { name: '일시정지' }).tap();
+    await expect(page.getByRole('button', { name: '계속 방어' })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('button', { name: '20단계 시작' })).toBeVisible();
+    await expect(page.locator('#lives')).toHaveText('11 / 15');
+    await expect(page.locator('#best')).toHaveText('최고 기록 19단계');
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
 });

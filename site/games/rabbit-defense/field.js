@@ -177,8 +177,7 @@
 
   function drawEnemy(ctx, enemy, portrait, reduceMotion) {
     const { x, y, kind } = enemy;
-    const size = { slime: 13, runner: 11, tank: 16, boss: 25 }[kind];
-    const color = enemies[kind].color;
+    const { size, color } = enemies[kind];
     ctx.save();
     if (portrait) rotateAround(ctx, x, y, -Math.PI / 2);
     ellipse(ctx, x + 2, y + size * .67, size * 1.1, size * .34, '#47304a60');
@@ -193,6 +192,19 @@
     if (kind === 'tank' || kind === 'boss') {
       polygon(ctx, [[x - size, y - 3], [x - size * .7, y - size * 1.12], [x - size * .27, y - size * .76], [x + size * .34, y - size * .8], [x + size * .76, y - size * 1.16], [x + size, y - 2]], color);
     }
+    if (kind === 'ward') {
+      polygon(ctx, [[x - 13, y - 6], [x - 5, y - 21], [x + 5, y - 21], [x + 13, y - 6]], '#bcefff');
+      polygon(ctx, [[x - 5, y - 21], [x + 5, y - 21], [x + 13, y - 6], [x + 1, y - 4]], '#418cbe');
+    }
+    if (kind === 'healer') {
+      ellipse(ctx, x - 5, y - 13, 8, 3.5, '#e3fa9d', .65);
+      ellipse(ctx, x + 5, y - 15, 9, 4, '#6dbd68', -.8);
+    }
+    if (kind === 'burrower') {
+      ellipse(ctx, x - 9, y - 7, 5, 6, '#7d504b', -.3);
+      ellipse(ctx, x + 9, y - 7, 5, 6, '#7d504b', .3);
+      ellipse(ctx, x, y + 4, 5, 3.5, '#fff0ca');
+    }
     ellipse(ctx, x - size * .32, y, 1.8, 2.3, '#39283b');
     ellipse(ctx, x + size * .32, y, 1.8, 2.3, '#39283b');
     const barWidth = size * 1.65;
@@ -201,6 +213,107 @@
     ctx.fillStyle = enemy.slowFor > 0 ? '#d9bdff' : '#f7e88d';
     ctx.fillRect(x - barWidth / 2, y - size - 7, barWidth * enemy.hp / enemy.maxHp, 3.5);
     ctx.restore();
+  }
+
+  function strokePath(ctx, points, color, width) {
+    ctx.beginPath();
+    ctx.moveTo(...points[0]);
+    for (const point of points.slice(1)) ctx.lineTo(...point);
+    ctx.lineWidth = width;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  }
+
+  function drawProjectile(ctx, effect, progress, upX, upY) {
+    const { x, y, targetX, targetY, kind } = effect;
+    const cannon = kind === 'cannon';
+    const arc = cannon ? 46 : 15;
+    for (let index = 5; index >= 0; index--) {
+      const travel = Math.max(0, progress - index * .073);
+      const lift = arc * 4 * travel * (1 - travel);
+      const px = x + (targetX - x) * travel + upX * lift;
+      const py = y + (targetY - y) * travel + upY * lift;
+      ctx.globalAlpha = 1 - index * .15;
+      if (cannon) {
+        ellipse(ctx, px, py, index ? 8 + index : 9, index ? 8 + index : 9, index ? '#a9a18e' : '#362b2c');
+        if (index === 0) ellipse(ctx, px + upX * 3, py + upY * 3, 4, 4, '#f3be7b');
+      } else {
+        ellipse(ctx, px, py, 13 - index, 13 - index, index % 2 ? '#fff276' : '#f06a30');
+        if (index === 0) ellipse(ctx, px, py, 7, 7, '#fff6bd');
+      }
+    }
+    ctx.globalAlpha = 1 - progress;
+    ellipse(ctx, x, y, cannon ? 17 : 12, cannon ? 17 : 12, '#ffd38a');
+  }
+
+  function drawBurst(ctx, effect, progress, color) {
+    const { targetX: x, targetY: y, splash } = effect;
+    const radius = splash * (1 - (1 - progress) ** 2);
+    const fade = 1 - progress;
+    ctx.globalAlpha = fade * .22;
+    ellipse(ctx, x, y, splash, splash, color);
+    ctx.globalAlpha = fade * .75;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.lineWidth = effect.kind === 'mage' ? 5 : 3;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  }
+
+  function drawLightning(ctx, effect, progress, upX, upY) {
+    const { x, y, targetX: tx, targetY: ty, hits } = effect;
+    const bolt = [[tx + upX * 108, ty + upY * 108], [tx + upX * 72 - upY * 19, ty + upY * 72 + upX * 19],
+      [tx + upX * 48 + upY * 11, ty + upY * 48 - upX * 11], [tx + upX * 26 - upY * 12, ty + upY * 26 + upX * 12], [tx, ty]];
+    ctx.globalAlpha = (1 - progress) * .86;
+    strokePath(ctx, [[x, y], [x + (tx - x) * .46 + upX * 20, y + (ty - y) * .46 + upY * 20], [tx, ty]], '#c8c1ff', 2);
+    strokePath(ctx, bolt, '#8f82f4', 10);
+    strokePath(ctx, bolt, '#fff8ca', 4);
+    for (const hit of hits) {
+      const dx = hit.x - tx;
+      const dy = hit.y - ty;
+      if (dx === 0 && dy === 0) continue;
+      strokePath(ctx, [[tx, ty], [tx + dx * .38 + dy * .18, ty + dy * .38 - dx * .18],
+        [tx + dx * .64 - dy * .12, ty + dy * .64 + dx * .12], [hit.x, hit.y]], '#e6dbff', 3);
+    }
+    drawBurst(ctx, effect, progress, '#c8baff');
+  }
+
+  function drawImpact(ctx, effect, progress, upX, upY) {
+    const { kind, x, y, targetX, targetY, color, splash, hits } = effect;
+    if (kind === 'archer') {
+      ctx.globalAlpha = 1 - progress;
+      strokePath(ctx, [[x + (targetX - x) * .66, y + (targetY - y) * .66], [targetX, targetY]], color, 2.5);
+      return;
+    }
+    if (kind === 'princess') {
+      drawLightning(ctx, effect, progress, upX, upY);
+      return;
+    }
+    if (kind === 'heal') {
+      drawBurst(ctx, effect, progress, '#b8f690');
+      ctx.globalAlpha = 1 - progress;
+      for (const hit of hits) {
+        const px = hit.x + upX * (13 + progress * 15);
+        const py = hit.y + upY * (13 + progress * 15);
+        strokePath(ctx, [[px - 5, py], [px + 5, py]], '#ecffbd', 3);
+        strokePath(ctx, [[px, py - 5], [px, py + 5]], '#ecffbd', 3);
+      }
+      return;
+    }
+    const fire = kind === 'mage';
+    drawBurst(ctx, effect, progress, fire ? '#ff873c' : '#ffd284');
+    ctx.globalAlpha = (1 - progress) * .9;
+    for (let index = 0; index < 10; index++) {
+      const angle = index * Math.PI / 5 + .24;
+      const distance = splash * (.22 + progress * (.49 + index % 3 * .12));
+      const px = targetX + Math.cos(angle) * distance;
+      const py = targetY + Math.sin(angle) * distance;
+      const size = (fire ? 12 : 8) * (1 - progress * .7);
+      ellipse(ctx, px, py, size, size, fire ? (index % 2 ? '#ffb343' : '#ff663a') : (index % 2 ? '#ffc069' : '#83736c'));
+    }
+    ctx.globalAlpha = (1 - progress) ** 2;
+    const core = (fire ? 25 : 31) * (.45 + progress);
+    ellipse(ctx, targetX, targetY, core, core, '#fff0b3');
   }
 
   function drawBattle(ctx, run, preview, reduceMotion, portrait) {
@@ -219,29 +332,17 @@
     }
     run.enemies.forEach((enemy) => drawEnemy(ctx, enemy, portrait, reduceMotion));
     if (reduceMotion) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const upX = portrait ? -1 : 0;
+    const upY = portrait ? 0 : -1;
     for (const effect of run.effects) {
-      const { x, y, targetX, targetY, splash, color, time } = effect;
-      const progress = 1 - time / game.attackEffectDuration;
-      const travel = Math.min(1, progress * 2.6);
-      const leaderX = x + (targetX - x) * travel;
-      const leaderY = y + (targetY - y) * travel;
-      const tail = Math.max(0, travel - .22);
-      ctx.globalAlpha = Math.min(1, time * 6);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = splash ? 3 : 2;
-      ctx.beginPath();
-      ctx.moveTo(x + (targetX - x) * tail, y + (targetY - y) * tail);
-      ctx.lineTo(leaderX, leaderY);
-      ctx.stroke();
-      ellipse(ctx, leaderX, leaderY, splash ? 5 : 3, splash ? 5 : 3, '#fff4d3');
-      if (travel === 1) {
-        ctx.globalAlpha *= .6;
-        ctx.beginPath();
-        ctx.arc(targetX, targetY, (splash || 12) * progress, 0, Math.PI * 2);
-        ctx.stroke();
-      }
+      const progress = 1 - effect.time / effect.duration;
+      if (effect.target) drawProjectile(ctx, effect, progress, upX, upY);
+      else drawImpact(ctx, effect, progress, upX, upY);
     }
-    ctx.globalAlpha = 1;
+    ctx.restore();
   }
 
   Object.assign(game, { drawTerrain, drawBattle });
