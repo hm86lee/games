@@ -2,7 +2,11 @@ const {test,expect}=require('@playwright/test');
 const path='games/gwanggyo-lake/index.html';
 const saveKey='gwanggyo-lake.v1';
 const previous=require('./gwanggyo-lake-b54ad27.json');
-test.use({launchOptions:{args:['--enable-unsafe-swiftshader']}});
+test.use({
+  launchOptions:{args:['--enable-unsafe-swiftshader']},
+  // Keep CSS dimensions while reducing raster work on the software renderer.
+  ...(process.env.CI && {deviceScaleFactor:.5})
+});
 const ready=async page=>expect(page.locator('#lamp')).toBeVisible({timeout:30000});
 async function read(page) {
   return page.evaluate(key=>JSON.parse(localStorage.getItem(key)),saveKey);
@@ -51,7 +55,7 @@ test('walk from home, wind, sit, save a real photo and reopen offline by keyboar
 test.describe('lake at 320px',()=>{
   test.use({viewport:{width:320,height:568},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
   test('tap and swipe, visit all stops, cancel a walk and restore sound and progress',async({page,context})=>{
-    test.setTimeout(165000);
+    test.setTimeout(process.env.CI ? 300000 : 165000);
     await page.goto(path);await ready(page);
     await page.tap('#sound');
     await page.tap('#lamp');
@@ -84,7 +88,7 @@ test.describe('lake at 320px',()=>{
     await expect(page.locator('#action')).not.toHaveText('멈추기');
     for(const [i,name] of [[1,'나뭇잎 연주'],[2,'오리에게 인사'],[3,'물빛 만지기'],[0,'앉아 쉬기']]){
       await go(i);
-      await expect(page.locator('#action')).toHaveText(name,{timeout:42000});
+      await expect(page.locator('#action')).toHaveText(name,{timeout:process.env.CI ? 85000 : 42000});
       await page.tap('#action');
       if(i===1){
         await page.locator('.keys button').first().tap();
@@ -93,8 +97,19 @@ test.describe('lake at 320px',()=>{
         await page.tap('#close');
       }else if(i===2)await expect(page.locator('#notice')).toContainText('오리');
       else if(i===3){
-        await page.locator('#ripples button').nth(4).tap();
-        await expect(page.locator('#ripples button').nth(4)).toHaveClass(/play/);
+        // The 480 ms pulse can finish before tap() returns on a slow GPU.
+        const ripple=page.locator('#ripples button').nth(4);
+        await ripple.evaluate(button=>{
+          window.rippleStates=[];
+          const observer=new MutationObserver(()=>{
+            const lit=button.classList.contains('play');
+            window.rippleStates.push(lit);
+            if(!lit)observer.disconnect();
+          });
+          observer.observe(button,{attributes:true,attributeFilter:['class']});
+        });
+        await ripple.tap();
+        await expect.poll(()=>page.evaluate(()=>window.rippleStates)).toEqual([true,false]);
         await page.tap('#close');
       }
     }
