@@ -27,6 +27,10 @@
         <button id="settings" data-icon="settings" title="설정과 조작법" aria-label="설정과 조작법"></button>
       </nav>
     </header>
+    <div class="company">
+      <button id="friends" class="glass" data-icon="group" aria-haspopup="dialog" title="함께 걷기 (P)"><span id="presence" aria-live="polite">함께 걷기</span></button>
+      <button id="hello" class="glass" data-icon="hand" hidden title="손 흔들기 (H)">손 흔들기</button>
+    </div>
     <footer>
       <div id="notice" class="glass" role="status" hidden></div>
       <div class="glass actions">
@@ -45,12 +49,22 @@
           <ellipse cx="160" cy="132" rx="121" ry="99" fill="none" stroke="#fce1ad" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 9"/>
           <path d="M129 150q8 6 16 0t16 0t16 0t16 0" stroke="#afd6cb" fill="none" stroke-width="2"/>
           <text x="160" y="136">원천호수</text>
+          <g id="friendsMap"></g>
           <g id="marker"><circle r="11" fill="#ffb13c" stroke="white" stroke-width="3"/></g>
           <g id="pins"></g>
         </svg>
       </div>
       <div id="routes"></div>
       <small>장소를 고르면 가까운 길로 걸어가요.</small>
+    </section>
+    <section id="together" hidden>
+      <p>친구와 같은 번호를 고르세요.<br>한 호수에 8명까지 함께 걸어요.</p>
+      <div id="rooms">
+        <button>1번 호수</button><button>2번 호수</button><button>3번 호수</button>
+      </div>
+      <p id="companyStatus" role="status"></p>
+      <button id="leave" hidden>나가서 혼자 걷기</button>
+      <small>공개 산책방에서는 게임 속 위치와 동작만 보여요. 이름이나 실제 위치는 묻지 않아요.</small>
     </section>
     <section id="lantern" hidden>
       <button id="wind" aria-label="태엽 한 칸 감기">
@@ -72,6 +86,7 @@
       <h3>산책하는 법</h3>
       <p>바닥을 누르면 그곳까지 걸어요. 화면을 끌어 둘러보고 휠로 거리를 조절해요. 지도에서 가고 싶은 곳을 골라도 돼요.</p>
       <p>방향키 또는 WASD로 걷기 · Q/E로 회전<br>M 지도 · L 랜턴 · Enter 행동 · Esc 취소</p>
+      <p>P 함께 걷기 · H 손 흔들기</p>
       <p id="saveStatus"></p>
     </section>
   </dialog>

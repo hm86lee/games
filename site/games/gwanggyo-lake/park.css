@@ -23,6 +23,21 @@ button:active,a:active{transform:scale(.96)}
 strong{font-size:16px;letter-spacing:-.04em}
 small{display:block;font-size:12px;color:#ffda96;margin-top:2px}
 nav{gap:4px}
+.company{display:flex;align-self:start;gap:6px;margin:8px 0 auto}
+.company button{padding:0 15px;gap:7px;font-size:14px}
+.company svg{color:var(--honey)}
+#friends[data-phase=live] svg{color:#84f0c6}
+#hello{background:#17454bdf}
+#rooms{display:flex;gap:7px;margin:17px 0 12px}
+#rooms button{flex:1;min-height:68px;border-radius:16px;font-size:14px;background:linear-gradient(#56847c,#32576a);border:1px solid #ffffff36}
+#rooms button[aria-current=true]{color:var(--ink);background:var(--honey)}
+#rooms button:hover{border-color:#ffd693}
+#leave{width:100%;margin-top:12px;background:#ffffff18;font-size:14px}
+#companyStatus:empty{display:none}
+#notice,#together{word-break:keep-all}
+#together small{font-size:12px;color:#ffdbac}
+#friendsMap{pointer-events:none}
+@media(max-height:480px){.company{margin-top:4px}#rooms{margin:8px 0}#rooms button{min-height:46px}}
 footer{display:grid;justify-items:center;align-self:center;gap:12px}
 #notice{pointer-events:none;font-size:14px;padding:9px 17px;border-radius:20px;text-align:center;letter-spacing:-.02em}
 .actions{padding:7px;gap:5px}

@@ -90,7 +90,13 @@
 
 ## 광교호수공원 · 노을 산책 구현 GL-101~103
 
-- [기획과 구현 기록](../docs/gwanggyo-lake.md)에 산사의 공개 모듈에서 확인한 기술, 광교에서 변경한 부분과 실시간 접속 배포안을 기록했습니다. Vite, Three.js r180, GLB, Web Audio로 [광교 게임](../site/games/gwanggyo-lake/index.html)을 구현해 홈에 연결했습니다. 게임은 단독 플레이이며 외부 서비스 연결과 공개 배포는 하지 않았습니다.
+- [기획과 구현 기록](../docs/gwanggyo-lake.md)에 산사의 공개 모듈에서 확인한 기술, 광교에서 변경한 부분과 실시간 접속 배포안을 기록했습니다. Vite, Three.js r180, GLB, Web Audio로 [광교 게임](../site/games/gwanggyo-lake/index.html)을 구현해 홈에 연결했습니다. GitHub Pages에 공개한 버전은 계정 없이 혼자 산책하며 실시간 동기화 서버는 연결하지 않았습니다.
 - 첫 화면에서 학교와 아파트 여섯 동을 바라보고 태엽을 감습니다. 호수 데크를 걷거나 지도에서 네 장소를 선택해 벤치와 사진, 나뭇잎 연주, 오리 인사, 물빛 놀이를 할 수 있습니다. 배달부는 `node scripts/lake-courier.mjs`로 재생성합니다. 직전 빌드에서 직접 만든 [두 칸 저장](../scripts/browser/gwanggyo-lake-b54ad27.json)을 새 빌드에서 복원했습니다.
 - `dist/` 버전 `e8ffef5dbc5c314cea6e`는 85개 파일, 9.03 MiB입니다. [광교 단위 검사](../scripts/gwanggyo-lake.test.cjs) 3개와 [브라우저 검사](../scripts/browser/gwanggyo-lake.spec.cjs) 3개가 통과했습니다. 마지막 단계에서 데스크톱 Edge의 320px 터치, 키보드와 오프라인 재접속을 확인했습니다. 실행 가능한 다음 기본 작업은 기존 RG-101입니다.
-- Edge 전체 검사에서 단위 23개가 통과했습니다. 브라우저 31개 중 28개가 통과했고 기존 당근성 수비대 2개와 학교생활 1개는 별도 재실행에서 통과했습니다. 공개는 main 브랜치의 Pages 워크플로를 따릅니다.
+- 첫 Edge 검사에서 기존 당근성 수비대 2개와 학교생활 1개가 재실행에서 통과했습니다. 커밋 `96d70d5`의 원격 검사에서는 터치가 끝날 때 물빛 효과가 이미 사라져 실패했습니다. `91749a8`에서 터치 전부터 효과가 켜지고 꺼지는 시점을 모두 관찰하도록 검사를 수정했습니다. 최종 Edge `npm run verify`와 GitHub Actions에서 각각 단위 23개와 브라우저 31개가 모두 통과했습니다.
+- [GitHub Pages 게시](https://github.com/hm86lee/games/actions/runs/49131356178)가 성공했습니다. 공개 빌드 `5dd7c39191ce20d8807a`는 85개 파일, 9.03 MiB입니다. [공개 게임](https://hm86lee.github.io/games/games/gwanggyo-lake/index.html)과 홈의 파일 6개를 로컬 빌드와 대조하고 서비스 워커 버전을 확인했습니다. Edge 320×568 터치로 홈에서 진입해 태엽 두 칸, 벤치 앉기, 오프라인 새로고침 후 두 칸 복원과 홈 복귀를 확인했습니다. GL-101~103은 완료됐고 다음 기본 작업은 RG-101입니다.
+
+## 광교호수공원 · 함께 걷기 GL-104
+
+- [함께 걷기](../docs/gwanggyo-lake.md#함께-걷기)로 실시간 입장, 이동, 손 흔들기, 두 자리 벤치, 지도, 방 이동과 퇴장을 지원합니다. 혼자 걷기가 기본이며 랜턴과 소리 저장은 유지합니다. 공개 방 3개, 방당 8명입니다.
+- Cloudflare `lake` Worker와 `LakeRoom` Durable Object를 배포했습니다. [상태 확인](https://lake.tiny-playground-kr.workers.dev/health)과 [실시간 검사](../scripts/lake-live.cjs)에서 로컬 배포본과 실제 서버를 연결해 독립된 Edge 세션 두 개로 320px 터치와 키보드, 방 분리, 오프라인과 재접속을 확인했습니다. 9번째 입장 거절, 두 자리 벤치, 유휴 후 손 흔들기와 빈자리 재사용도 확인했습니다. 기본 작업 큐 다음 항목은 RG-101입니다.

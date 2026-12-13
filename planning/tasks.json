@@ -168,5 +168,15 @@
     "scope": ["site/games/gwanggyo-lake/", "site/index.html", "scripts/browser/gwanggyo-lake-b54ad27.json", "scripts/release.cjs", "scripts/browser/gwanggyo-lake.spec.cjs", "scripts/gwanggyo-lake.test.cjs", "docs/gwanggyo-lake.md"],
     "acceptance": ["docs/gwanggyo-lake.md의 저장 예시와 직전 빌드에서 만든 기록을 열어 부분 진행, 빛길과 설정 복원 및 손상 저장 처리 확인", "하위 경로의 dist에서 홈 왕복과 첫 로드 이후 오프라인 재방문 확인", "320×568 터치와 키보드로 첫 산책과 재방문을 각각 검증하고 npm run verify 결과와 빌드 크기 변화 기록"],
     "evidence": "docs/gwanggyo-lake.md#구현-결과와-검증"
+  },
+  {
+    "id": "GL-104",
+    "title": "광교호수공원 · 함께 걷기",
+    "state": "done",
+    "kind": "code",
+    "dependsOn": ["GL-103"],
+    "scope": ["site/games/gwanggyo-lake/", "site/index.html", "workers/lake/", "scripts/browser/", "scripts/gwanggyo-lake.test.cjs", "scripts/lake-live.cjs", "docs/gwanggyo-lake.md"],
+    "acceptance": ["계정 없이 선택한 방에서 입장, 이동, 앉기, 손 흔들기와 퇴장 동기화", "다른 방 분리와 연결 복구, 오프라인 혼자 걷기, 기존 저장 유지", "320px 터치와 키보드 및 실제 Cloudflare 서버에서 독립 세션 검증"],
+    "evidence": "docs/gwanggyo-lake.md#함께-걷기"
   }
 ]

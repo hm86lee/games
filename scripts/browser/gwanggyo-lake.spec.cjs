@@ -54,6 +54,47 @@ test('walk from home, wind, sit, save a real photo and reopen offline by keyboar
 
 test.describe('lake at 320px',()=>{
   test.use({viewport:{width:320,height:568},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  test('opt in to a room, find a friend and recover without changing the lantern',async({page})=>{
+    test.setTimeout(150000);
+    const sent=[];
+    let joins=0,connection;
+    await page.routeWebSocket('wss://lake.tiny-playground-kr.workers.dev/v1/*',socket=>{
+      joins++;connection=socket;
+      if(socket.url().endsWith('/2')){
+        socket.close({code:4001,reason:'full'});
+        return;
+      }
+      socket.onMessage(data=>{
+        if(data==='ping')socket.send('pong');
+        else sent.push(data);
+      });
+      socket.send(JSON.stringify({type:'hello',id:1,peers:[{id:2,p:[125,3198,314,0]}]}));
+    });
+    await page.goto(path);await ready(page);
+    expect(joins).toBe(0);
+    await page.tap('#friends');
+    await page.locator('#rooms button').first().tap();
+    await expect(page.locator('#presence')).toHaveText('1번 호수 · 2명');
+    await page.tap('#hello');
+    await expect.poll(()=>sent.includes('wave')).toBe(true);
+    await page.keyboard.press('m');
+    await expect(page.locator('#friendsMap circle')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await page.tap('#action');
+    await expect.poll(()=>sent.includes('[0,3200,314,2]')).toBe(true);
+    await connection.close({code:1011});
+    await expect.poll(()=>joins,{timeout:10000}).toBe(2);
+    await expect(page.locator('#presence')).toHaveText('1번 호수 · 2명');
+    await page.keyboard.press('p');
+    await page.tap('#leave');
+    await expect(page.locator('#presence')).toHaveText('함께 걷기');
+    await page.tap('#friends');
+    await page.locator('#rooms button').nth(1).tap();
+    await expect(page.locator('#notice')).toContainText('가득');
+    await expect(page.locator('#hello')).toBeHidden();
+    await expect(page.locator('#ticks')).toHaveText('0 / 6');
+    expect(await read(page)).toBeNull();
+  });
   test('tap and swipe, visit all stops, cancel a walk and restore sound and progress',async({page,context})=>{
     test.setTimeout(process.env.CI ? 300000 : 165000);
     await page.goto(path);await ready(page);

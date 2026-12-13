@@ -1,9 +1,12 @@
 import {makeScene} from './scene.mjs';
 import {soundscape} from './sound.mjs';
+import {together,coats} from './together.mjs';
 import {key,readState,wind,pullGesture,angle,delta,nearby,point,places,move,nextStep,clamp} from './walk.mjs';
 
 const $=id=>document.getElementById(id);
 const icons={
+  group:'M10 11a4 4 0 1 0 0-8 4 4 0 1 0 0 8M2 21v-2a6 6 0 0 1 6-5h4a6 6 0 0 1 6 5v2M17 4a4 4 0 0 1 0 7m2 4q4 1 3 6',
+  hand:'M6 12V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v6-4a1.5 1.5 0 0 1 3 0v8c0 9-10 9-13 3l-3-5q0-4 4 0M20 3l2 3m-1 3 2 1',
   home:'M3 10 12 3l9 7v10H15v-7H9v7H3Z',
   map:'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3z M9 2v17m6 3V5',
   mute:'M11 4 5 9H2v6h3l6 5Z M16 9l6 6m0-6-6 6',
@@ -46,6 +49,7 @@ function hud(){
   $('place').textContent=places[site]?.name||'원천호수 산책길';
   $('ticks').textContent=save.ticks+' / 6';
   const a=$('action');
+  a.dataset.seated=String(view.seated);
   const [icon,text]=view.dest?['stop','멈추기']:view.seated?['stand','일어나기']:site<0?['map','지도 열기']:[places[site].icon,places[site].action];
   a.innerHTML=svg(icon)+text;
   lastPlace=site;
@@ -71,7 +75,7 @@ function open(id,title){
   view.mode=id;view.changed=true;
   $('title').textContent=title;
   for(const section of panel.querySelectorAll('section'))section.hidden=section.id!==id;
-  panel.classList.toggle('tool',!['atlas','options'].includes(id));
+  panel.classList.toggle('tool',!['atlas','options','together'].includes(id));
   panel.showModal();
 }
 $('close').onclick=close;
@@ -100,6 +104,7 @@ places.forEach((place,i)=>{
   $('pins').lastElementChild.onclick=()=>button.click();
 });
 function map(){
+  companionsOnMap();
   const a=angle(view.p);
   const pos=(x,y)=>'translate('+x+' '+y+')';
   $('marker').setAttribute('transform',pos(160+Math.sin(a)*98,132+Math.cos(a)*78));
@@ -111,6 +116,57 @@ function map(){
   open('atlas','산책 지도');
 }
 $('map').onclick=map;
+function companionsOnMap(){
+  const dots=[];
+  for(const guest of view.party.peers.values()){
+    const dot=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    const a=guest.seated?-.088:angle(guest);
+    dot.setAttribute('cx',160+Math.sin(a)*80);
+    dot.setAttribute('cy',132+Math.cos(a)*61);
+    dot.setAttribute('r',7);
+    dot.setAttribute('stroke','#15253b');
+    dot.setAttribute('stroke-width',2);
+    dot.setAttribute('fill',coats[guest.id-1]);
+    dots.push(dot);
+  }
+  $('friendsMap').replaceChildren(...dots);
+}
+let lastStatus='';
+function company({phase,room,self,peers}){
+  if(view.mode==='atlas')companionsOnMap();
+  if(!view.seated&&$('action').dataset.seated==='true')hud();
+  const count=self?peers.size+1:0;
+  view.changed=true;
+  const signature=[phase,room,count].join('.');
+  if(lastStatus===signature)return;
+  lastStatus=signature;
+  const live=phase==='live';
+  const text={solo:'함께 걷기',joining:'연결 중…',retry:'다시 연결 중…',offline:'연결 기다리는 중',
+    live:room+'번 호수 · '+count+'명'}[phase];
+  $('friends').dataset.phase=phase;
+  $('presence').textContent=text;
+  $('companyStatus').textContent=live?text+' · 나는 노란 비옷이에요.':room?room+'번 호수 · '+text:'';
+  $('hello').hidden=!live;
+  $('leave').hidden=!room;
+  Array.from($('rooms').children).forEach((b,i)=>b.setAttribute('aria-current',room===i+1));
+}
+view.party=together(view,company,notice);
+$('friends').onclick=()=>open('together','함께 걷기');
+Array.from($('rooms').children).forEach((b,i)=>b.onclick=()=>{
+  close();
+  if(b.getAttribute('aria-current')!=='true')view.party.join(i+1);
+  if(!navigator.onLine)notice('인터넷이 연결되면 함께 걸어요. 지금은 혼자 걸을 수 있어요.');
+  canvas.focus();
+});
+$('leave').onclick=()=>{
+  close();view.party.stop();notice('혼자 산책을 이어가요.');canvas.focus();
+};
+function greet(){
+  if(!view.party.wave())return;
+  scene.greet();
+  notice('손을 흔들었어요!',1800);
+}
+$('hello').onclick=greet;
 function soundUI(){
   $('sound').innerHTML=svg(save.sound?'audio':'mute');
   $('sound').ariaLabel=$('sound').title=save.sound?'소리 끄기':'소리 켜기';
@@ -226,6 +282,7 @@ function act(){
   }else if(site===2){
     view.yaw=Math.PI;view.face=0;view.pitch=.26;
     scene.ripple();sound.tone(392);sound.tone(523,.35,.24);
+    view.party.wave();
     notice('오리 가족이 고개를 끄덕여요!');
   }else if(site===3)open('reflection','물빛 만지기');
   else map();
@@ -269,6 +326,8 @@ window.addEventListener('keydown',e=>{
   }else if(!e.repeat){
     if(k==='m')map();
     if(k==='l')lantern();
+    if(k==='p')$('friends').click();
+    if(k==='h')greet();
     if(k==='enter'){e.preventDefault();act();}
   }
 });
@@ -347,10 +406,11 @@ let stamp;
 function frame(now){
   const dt=clamp((now-(stamp??now))/1000,0,.08);
   stamp=now;
-  update(dt);scene.draw(dt,view,save);view.changed=false;
+  update(dt);view.party.publish(now);scene.draw(dt,view,save);view.changed=false;
   requestAnimationFrame(frame);
 }
 function error(e){
+  view.party.stop();
   console.error(e);
   main.hidden=true;
   $('loading').hidden=false;
