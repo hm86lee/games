@@ -138,5 +138,35 @@
     "scope": ["site/games/cloud-kart/", "site/index.html", "package.json", "scripts/cloud-kart.test.cjs", "scripts/browser/cloud-kart.spec.cjs", "scripts/browser/school-days.spec.cjs", "docs/cloud-kart.md"],
     "acceptance": ["세 코스를 스프린트와 타임어택으로 완주하고 각 모드의 기록을 다시 열기", "키보드와 320px 터치 에뮬레이션에서 주행하고 드리프트, 아이템, 일시 정지 확인", "배포 빌드를 만들고 저장소 하위 주소에서 홈과 게임 사이를 이동"],
     "evidence": "docs/cloud-kart.md#구현과-배포"
+  },
+  {
+    "id": "GL-101",
+    "title": "광교호수공원 · 노을 산책 · 호수 데크에서 첫 불빛까지",
+    "state": "done",
+    "kind": "code",
+    "dependsOn": [],
+    "scope": ["site/games/gwanggyo-lake/", "scripts/browser/gwanggyo-lake.spec.cjs", "scripts/gwanggyo-lake.test.cjs", "scripts/lake-courier.mjs", "package.json", "package-lock.json", "scripts/release.cjs", "docs/gwanggyo-lake.md"],
+    "acceptance": ["docs/gwanggyo-lake.md의 첫 산책을 따라 계정 없이 3D 원천호수 데크에서 벤치까지 걸어 앉고 일어나기", "첫 전망에서 힐스테이트 광교 아파트 여섯 동과 광교호수초등학교 외관이 보이고 좁은 화면에서는 좌우로 둘러보기", "태엽 한 칸에 빛 한 줄, 여섯 칸에 호수 위 빛길이 나타나고 중간에 닫아도 진행 유지", "320×568 터치 에뮬레이션과 키보드에서 시점 이동과 태엽 조작이 서로 간섭하지 않고 언제든 산책으로 복귀"],
+    "evidence": "docs/gwanggyo-lake.md#구현-결과와-검증"
+  },
+  {
+    "id": "GL-102",
+    "title": "광교호수공원 · 노을 산책 · 호숫가 순환길과 소리 놀이",
+    "state": "done",
+    "kind": "code",
+    "dependsOn": ["GL-101"],
+    "scope": ["site/games/gwanggyo-lake/", "scripts/browser/gwanggyo-lake.spec.cjs", "scripts/gwanggyo-lake.test.cjs", "docs/gwanggyo-lake.md"],
+    "acceptance": ["docs/gwanggyo-lake.md의 광교호수초등학교 앞과 힐스테이트 광교 수변길을 포함한 네 장소를 양방향으로 돌고 지도에서 고른 곳까지 자동으로 걸어가거나 도중에 취소", "나뭇잎 건반, 오리 인사, 힐스테이트 광교 앞 반영 놀이, 벤치 앉기와 사진 저장을 임의 순서로 사용", "무음과 움직임 줄이기에서도 산책로 조명, 건반 입력, 오리의 답을 시각적으로 확인"],
+    "evidence": "docs/gwanggyo-lake.md#구현-결과와-검증"
+  },
+  {
+    "id": "GL-103",
+    "title": "광교호수공원 · 노을 산책 · 다시 찾기와 놀이터 연결",
+    "state": "done",
+    "kind": "code",
+    "dependsOn": ["GL-102"],
+    "scope": ["site/games/gwanggyo-lake/", "site/index.html", "scripts/browser/gwanggyo-lake-b54ad27.json", "scripts/release.cjs", "scripts/browser/gwanggyo-lake.spec.cjs", "scripts/gwanggyo-lake.test.cjs", "docs/gwanggyo-lake.md"],
+    "acceptance": ["docs/gwanggyo-lake.md의 저장 예시와 직전 빌드에서 만든 기록을 열어 부분 진행, 빛길과 설정 복원 및 손상 저장 처리 확인", "하위 경로의 dist에서 홈 왕복과 첫 로드 이후 오프라인 재방문 확인", "320×568 터치와 키보드로 첫 산책과 재방문을 각각 검증하고 npm run verify 결과와 빌드 크기 변화 기록"],
+    "evidence": "docs/gwanggyo-lake.md#구현-결과와-검증"
   }
 ]

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#293453">
+  <title>광교호수공원 · 노을 산책</title>
+  <link rel="icon" href="../../assets/playground-192.png">
+  <link rel="stylesheet" href="./park.css">
+  <script defer src="../../assets/install.js"></script>
+  <script type="module" src="./game.mjs"></script>
+</head>
+<body>
+  <canvas id="world" tabindex="0" aria-label="광교호수공원 산책길. 바닥을 누르거나 방향키로 걷고 드래그 또는 Q와 E로 둘러보세요."></canvas>
+  <div id="loading"><span class="sun"></span><h1>광교호수공원</h1><p>호수에 노을이 내려앉고 있어요</p>
+    <div hidden><button onclick="location.reload()">다시 열기</button> <a href="../../index.html">놀이터로</a></div>
+  </div>
+  <main hidden>
+    <header>
+      <div class="identity glass">
+        <a data-icon="home" aria-label="작은 놀이터로" href="../../index.html"></a>
+        <div><strong>광교호수공원</strong><small id="place"></small></div>
+      </div>
+      <nav class="glass">
+        <button id="map" data-icon="map" title="산책 지도 (M)" aria-label="산책 지도"></button>
+        <button id="sound" data-icon="mute" title="소리 켜기" aria-label="소리 켜기"></button>
+        <button id="settings" data-icon="settings" title="설정과 조작법" aria-label="설정과 조작법"></button>
+      </nav>
+    </header>
+    <footer>
+      <div id="notice" class="glass" role="status" hidden></div>
+      <div class="glass actions">
+        <button id="lamp" class="gold" data-icon="lamp"><span>랜턴<span id="ticks"></span></span></button>
+        <button id="action" data-icon="bench">앉아 쉬기</button>
+        <button id="photo" data-icon="camera" aria-label="사진 저장" title="사진 저장"></button>
+      </div>
+    </footer>
+  </main>
+  <dialog id="panel" aria-labelledby="title">
+    <div class="bar"><h2 id="title"></h2><button id="close" aria-label="닫기" data-icon="close" autofocus></button></div>
+    <section id="atlas" hidden>
+      <div class="chart">
+        <svg viewBox="0 0 320 265" aria-hidden="true">
+          <path fill="#477b83" d="M62 82Q90 33 168 35T273 99 Q300 169 236 207T102 213Q19 174 62 82"/>
+          <ellipse cx="160" cy="132" rx="121" ry="99" fill="none" stroke="#fce1ad" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 9"/>
+          <path d="M129 150q8 6 16 0t16 0t16 0t16 0" stroke="#afd6cb" fill="none" stroke-width="2"/>
+          <text x="160" y="136">원천호수</text>
+          <g id="marker"><circle r="11" fill="#ffb13c" stroke="white" stroke-width="3"/></g>
+          <g id="pins"></g>
+        </svg>
+      </div>
+      <div id="routes"></div>
+      <small>장소를 고르면 가까운 길로 걸어가요.</small>
+    </section>
+    <section id="lantern" hidden>
+      <button id="wind" aria-label="태엽 한 칸 감기">
+        <i data-icon="lamp"></i><span><b id="count"></b><span id="gauge"></span></span><i data-icon="turn"></i>
+      </button>
+      <p id="tip" aria-live="polite"></p>
+    </section>
+    <section id="leaves" hidden>
+      <div class="keys"></div><button id="auto" aria-pressed="false">자동 연주</button>
+    </section>
+    <section id="reflection" hidden>
+      <div id="ripples"></div><p>물빛을 쓸거나 ← → 키로 흔들어 보세요.</p>
+    </section>
+    <section id="options" hidden>
+      <label>소리 켜기<input id="audio" type="checkbox"></label>
+      <label>바람과 물소리<input id="ambient" type="range" min="0" max="100"></label>
+      <label>효과음<input id="effects" type="range" min="0" max="100"></label>
+      <label>움직임 줄이기<input id="reduced" type="checkbox"></label>
+      <h3>산책하는 법</h3>
+      <p>바닥을 누르면 그곳까지 걸어요. 화면을 끌어 둘러보고 휠로 거리를 조절해요. 지도에서 가고 싶은 곳을 골라도 돼요.</p>
+      <p>방향키 또는 WASD로 걷기 · Q/E로 회전<br>M 지도 · L 랜턴 · Enter 행동 · Esc 취소</p>
+      <p id="saveStatus"></p>
+    </section>
+  </dialog>
+</body>
+</html>

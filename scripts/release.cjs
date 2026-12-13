@@ -17,8 +17,14 @@ function assetPaths(root, folder = '') {
   });
 }
 
-function buildFiles(root = source) {
+function buildFiles(root = source, lakeBundle) {
   const files = new Map(assetPaths(root).map((path) => [path, readFileSync(resolve(root, path))]));
+  if (lakeBundle) {
+    for (const path of files.keys()) {
+      if (path.startsWith('games/gwanggyo-lake/') && path.endsWith('.mjs')) files.delete(path);
+    }
+    files.set('games/gwanggyo-lake/game.mjs', Buffer.from(lakeBundle));
+  }
   const school = 'games/school-days/';
   if (files.has(`${school}index.html`)) {
     const three = resolve(dirname(require.resolve('three')), '..');
@@ -57,7 +63,7 @@ function buildFiles(root = source) {
     }
     const references = extension === '.html' ? /\b(?:href|src)="([^"#]+)"/g
       : extension === '.css' ? /url\(\s*["']?([^"')]+)["']?\s*\)/g
-      : extension === '.mjs' ? /(?:\bfrom\s+|\bimport\s*\(\s*)["'](\.[^"']+)["']/g : null;
+      : extension === '.mjs' ? /(?:\bfrom\s*|\bimport\s*\(\s*)["'](\.[^"']+)["']/g : null;
     if (!references) continue;
     for (const [, reference] of content.toString('utf8').matchAll(references)) {
       if (/^(?:[\w+-]+:|\/\/|#)/.test(reference)) continue;
@@ -84,8 +90,22 @@ function buildFiles(root = source) {
   return { files, version, bytes };
 }
 
-if (require.main === module) {
-  const { files, version, bytes } = buildFiles();
+async function release() {
+  const { build } = await import('vite');
+  // Keep the existing shared, local Three.js and GLTFLoader URLs in the bundle.
+  const bundle = await build({
+    configFile: false, publicDir: false, logLevel: 'error',
+    build: {
+      write: false, target: 'es2022',
+      rollupOptions: {
+        input: resolve(source, 'games/gwanggyo-lake/game.mjs'),
+        external: (id) => id.startsWith('../school-days/vendor/'),
+        makeAbsoluteExternalsRelative: false,
+        output: { inlineDynamicImports: true },
+      },
+    },
+  });
+  const { files, version, bytes } = buildFiles(source, bundle.output[0].code);
   const existing = lstatSync(output, { throwIfNoEntry: false });
   if (existing && (!existing.isDirectory() || existing.isSymbolicLink())) throw new Error('dist must be a regular directory.');
   rmSync(output, { recursive: true, force: true });
@@ -96,5 +116,7 @@ if (require.main === module) {
   }
   console.log(`Release ${version}: ${files.size} files, ${(bytes / 1024 / 1024).toFixed(2)} MiB → dist/`);
 }
+
+if (require.main === module) release().catch((error) => { console.error(error); process.exitCode = 1; });
 
 module.exports = { buildFiles };

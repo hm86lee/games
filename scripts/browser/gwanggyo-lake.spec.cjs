@@ -1,0 +1,124 @@
+const {test,expect}=require('@playwright/test');
+const path='games/gwanggyo-lake/index.html';
+const saveKey='gwanggyo-lake.v1';
+const previous=require('./gwanggyo-lake-b54ad27.json');
+test.use({launchOptions:{args:['--enable-unsafe-swiftshader']}});
+const ready=async page=>expect(page.locator('#lamp')).toBeVisible({timeout:30000});
+async function read(page) {
+  return page.evaluate(key=>JSON.parse(localStorage.getItem(key)),saveKey);
+}
+
+test('walk from home, wind, sit, save a real photo and reopen offline by keyboard',async({page,context})=>{
+  test.setTimeout(90000);
+  const errors=[];
+  page.on('pageerror',err=>errors.push(err.message));
+  await page.goto('./');
+  await page.getByRole('link',{name:/광교호수공원/}).click();
+  await ready(page);
+  await page.keyboard.press('l');
+  for(let i=0;i<6;i++)await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#tip')).toContainText('금빛 길');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#action')).toHaveText('일어나기');
+  const download=page.waitForEvent('download');
+  await page.locator('#photo').click();
+  const file=await download;
+  expect(file.suggestedFilename()).toMatch(/광교호수공원.*\.png/);
+  expect(await file.failure()).toBeNull();
+  await page.keyboard.press('Escape');
+  await page.keyboard.down('d');
+  await expect(page.locator('#place')).toHaveText('원천호수 산책길',{timeout:18000});
+  await page.keyboard.up('d');
+  await page.keyboard.press('m');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#action')).toHaveText('앉아 쉬기',{timeout:15000});
+  await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
+  await context.setOffline(true);
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('#ticks')).toHaveText('6 / 6');
+  await page.keyboard.press('l');
+  await page.keyboard.press('Enter');
+  expect(await read(page)).toMatchObject({ticks:1,lit:true});
+  await page.keyboard.press('Escape');
+  await page.getByRole('link',{name:'작은 놀이터로'}).click();
+  await expect(page.locator('h1')).toContainText('오늘은');
+  expect(errors).toEqual([]);
+});
+
+test.describe('lake at 320px',()=>{
+  test.use({viewport:{width:320,height:568},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  test('tap and swipe, visit all stops, cancel a walk and restore sound and progress',async({page,context})=>{
+    test.setTimeout(165000);
+    await page.goto(path);await ready(page);
+    await page.tap('#sound');
+    await page.tap('#lamp');
+    await page.tap('#wind');
+    const handle=await page.locator('#wind').boundingBox();
+    const cdp=await context.newCDPSession(page);
+    const touch=(type,x)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y:handle.y+30}]:[]});
+    await touch('touchStart',80);
+    await touch('touchMove',160);
+    await touch('touchEnd');
+    await expect(page.locator('#count')).toContainText('4 / 6');
+    await page.tap('#close');
+    await page.reload();await ready(page);
+    await expect(page.locator('#ticks')).toHaveText('4 / 6');
+    await expect(page.locator('#sound')).toHaveAttribute('aria-label','소리 끄기');
+    await page.tap('#sound');
+    await page.tap('#lamp');
+    await page.tap('#wind');await page.tap('#wind');
+    await page.tap('#close');
+    await page.tap('#action');
+    await page.setViewportSize({width:568,height:320});
+    await expect(page.locator('#action')).toHaveText('일어나기');
+    await page.tap('#action');
+    await page.setViewportSize({width:320,height:568});
+    const go=async i=>{
+      await page.tap('#map');
+      await page.locator('#routes button').nth(i).tap();
+    };
+    await go(1);await page.tap('#action');
+    await expect(page.locator('#action')).not.toHaveText('멈추기');
+    for(const [i,name] of [[1,'나뭇잎 연주'],[2,'오리에게 인사'],[3,'물빛 만지기'],[0,'앉아 쉬기']]){
+      await go(i);
+      await expect(page.locator('#action')).toHaveText(name,{timeout:42000});
+      await page.tap('#action');
+      if(i===1){
+        await page.locator('.keys button').first().tap();
+        await page.tap('#auto');
+        await expect(page.locator('#auto')).toHaveAttribute('aria-pressed','true');
+        await page.tap('#close');
+      }else if(i===2)await expect(page.locator('#notice')).toContainText('오리');
+      else if(i===3){
+        await page.locator('#ripples button').nth(4).tap();
+        await expect(page.locator('#ripples button').nth(4)).toHaveClass(/play/);
+        await page.tap('#close');
+      }
+    }
+    await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
+    await context.setOffline(true);
+    await page.reload();await ready(page);
+    expect(await read(page)).toMatchObject({ticks:6,lit:true,sound:false});
+  });
+
+  test('reads previous partial save, recovers invalid values and preserves future formats',async({page})=>{
+    test.setTimeout(65000);
+    await page.goto(path);await ready(page);
+    const load=async raw=>{
+      await page.evaluate(([key,text])=>localStorage.setItem(key,text),[saveKey,raw]);
+      await page.reload();await ready(page);
+    };
+    await load(JSON.stringify(previous));
+    await expect(page.locator('#ticks')).toHaveText('2 / 6');
+    await page.tap('#lamp');await page.tap('#wind');
+    expect(await read(page)).toMatchObject({ticks:3,lit:true});
+    await load('{bad');
+    await expect(page.locator('#ticks')).toHaveText('0 / 6');
+    await load('{"version":9,"secret":42}');
+    await page.tap('#lamp');await page.tap('#wind');
+    expect(await read(page)).toEqual({version:9,secret:42});
+  });
+});

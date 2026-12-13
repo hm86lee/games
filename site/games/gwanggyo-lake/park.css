@@ -1,0 +1,88 @@
+:root{font:16px/1.45 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#fff8e6;--ink:#202635;--honey:#ffcf79;--gap:clamp(10px,2.2vw,30px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{margin:0;overflow:hidden;background:linear-gradient(#6e668f,#ffaf83 54%,#35536a);user-select:none}
+canvas,#loading,main{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+canvas{outline:0;cursor:grab}canvas:active{cursor:grabbing}
+#loading{display:grid;align-content:center;justify-items:center;text-shadow:0 2px 12px #5a2946}
+#loading h1{margin:18px 0 0;letter-spacing:-.04em}#loading p{margin:6px 20px;text-align:center}
+#loading button,#loading a{display:inline-flex;background:var(--ink);padding:0 16px}
+.sun{width:70px;height:70px;border-radius:50%;box-shadow:0 0 50px #ffd999;background:linear-gradient(#fffada 60%,transparent 60% 66%,#fffada 66% 75%,transparent 75% 82%,#fffada 82% 90%,transparent 90%)}
+main{display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;padding:max(env(safe-area-inset-top),var(--gap)) max(env(safe-area-inset-right),var(--gap)) max(env(safe-area-inset-bottom),var(--gap)) max(env(safe-area-inset-left),var(--gap))}
+.glass,dialog{pointer-events:auto;background:#182538de;backdrop-filter:blur(17px);border:1px solid #fff5e23d;box-shadow:0 6px 26px #180e2426,inset 0 1px #fff1}
+header,.identity,nav,.actions,.bar,button,a,label,#routes,.keys,#ripples{display:flex;align-items:center}
+header,.bar,label{justify-content:space-between}
+button,a{justify-content:center;color:inherit;text-decoration:none;font:inherit;font-weight:700;cursor:pointer;border:0;background:none;min-width:44px;min-height:44px;gap:8px;padding:0;border-radius:40px;touch-action:manipulation;transition:background .18s,transform .18s}
+button:active,a:active{transform:scale(.96)}
+@media(hover:hover){button:hover,a:hover{background-color:#fff2}}
+:focus-visible{outline:3px solid #ffdb8e;outline-offset:1px}
+[data-icon]>svg{width:23px;height:23px;flex:none;display:block}
+.identity,nav,.actions{border-radius:40px;padding:5px}
+.identity{padding-right:21px;gap:7px}
+.identity div{border-left:1px solid #fff3;padding-left:14px;line-height:1.3}
+strong{font-size:16px;letter-spacing:-.04em}
+small{display:block;font-size:12px;color:#ffda96;margin-top:2px}
+nav{gap:4px}
+footer{display:grid;justify-items:center;align-self:center;gap:12px}
+#notice{pointer-events:none;font-size:14px;padding:9px 17px;border-radius:20px;text-align:center;letter-spacing:-.02em}
+.actions{padding:7px;gap:5px}
+.actions button{min-height:49px;padding:0 17px;font-size:15px}
+.actions #photo{padding:0 13px}
+.gold,.gold:hover{background:linear-gradient(#ffe29a,#ffbd60);color:#392516;box-shadow:0 1px 9px #ffad414d}
+#ticks{font-size:12px;margin-left:7px;font-variant-numeric:tabular-nums}
+dialog{width:min(370px,100% - 20px);color:inherit;border-radius:26px;padding:17px 21px 23px;max-height:calc(100dvh - 16px);overscroll-behavior:contain}
+dialog::backdrop{background:#10192b4d}
+dialog.tool{margin:auto auto max(12px,env(safe-area-inset-bottom));width:min(365px,100% - 20px);padding:10px 16px 15px}
+dialog.tool::backdrop{background:transparent}
+.bar{margin-bottom:6px}
+h2,h3{margin:0;letter-spacing:-.04em}
+h2{font-size:19px}
+#close{background:#fff1}
+dialog p,dialog small{font-size:14px;line-height:1.6;margin:9px 0 0;text-align:center}
+.chart{background:linear-gradient(145deg,#628869,#445c4b);border-radius:18px}
+.chart svg{display:block;width:100%;max-height:29vh}
+.chart text{font-size:16px;fill:white;text-anchor:middle;font-weight:bold}
+#marker{filter:drop-shadow(0 0 5px orange)}
+#routes{margin-top:9px;flex-direction:column;gap:5px}
+#routes button{width:100%;border-radius:13px;background:#ffffff10;padding:0 13px;justify-content:start;font-size:14px}
+#routes button:hover,#routes button[aria-current=true]{background:#ffcd7426}
+#routes b{color:var(--honey);width:20px}
+#routes small{margin:0 0 0 auto;font-size:12px;white-space:nowrap}
+@media(max-width:370px){
+  #routes button{font-size:13px;gap:4px;padding:0 7px}
+  #routes b{width:14px}
+  #routes small{font-size:11px}
+}
+#wind{width:100%;height:79px;gap:15px;padding:0 14px;color:#45280e;background:linear-gradient(110deg,#ffeabe,#ffb94f);border-radius:19px;touch-action:none}
+#wind>span{flex:1}#wind i:first-child svg{width:42px;height:50px}
+#gauge{display:flex;gap:4px;margin-top:6px}
+#gauge i{height:8px;flex:1;background:#ae6e2d66;border-radius:6px}
+#gauge i.on{background:#fffce5;box-shadow:0 0 8px #fff}
+.keys,#ripples{gap:7px;touch-action:none}
+.keys button,#ripples button{flex:1;min-width:0;height:66px;color:#202c37}
+.keys button{background:#95d5ac;border-radius:50px 6px;font-size:17px}
+.keys button:nth-child(2){background:#ffd164;border-radius:55%}
+.keys button:last-child{background:#ff9a81;border-radius:6px 50px}
+#auto{background:#ffffff18;width:100%;margin-top:12px;font-size:14px}
+#auto[aria-pressed=true]{color:var(--honey)}
+#ripples button{background:repeating-linear-gradient(177deg,#7ab5bd 0 4px,#467994 4px 8px);border-radius:14px;pointer-events:auto;touch-action:none;color:white}
+.keys button.play,#ripples button.play{background:#fff0ad;color:#47340d;box-shadow:0 0 17px #ffc370a6}
+#options label{min-height:48px;border-bottom:1px solid #fff2;font-size:14px}
+input{accent-color:#ffbf57;width:48%}
+input[type=checkbox]{width:22px;height:22px}
+h3{font-size:15px;margin-top:18px;color:var(--honey)}
+#options p{text-align:left;color:#ede3d7;font-size:13px}
+@media(max-width:560px),(max-height:480px){
+  nav,.identity,.actions{padding:2px;gap:0}
+  .identity{padding-right:11px}
+  .identity div{padding-left:7px}
+  strong{font-size:13px}small{font-size:10px}
+  .actions button{font-size:14px;padding:0 12px;gap:5px}
+  .actions #photo{padding:0 11px}
+  .actions{padding:5px}
+  #notice{font-size:12px}
+  [data-icon]>svg{width:21px;height:21px}
+}
+@media(max-width:370px){.identity{padding-right:7px}.identity div{max-width:91px}.identity small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.actions button{padding:0 8px}}
+@media(max-height:480px){.chart{display:none}dialog.tool{padding:5px 12px 9px}#wind{height:56px}header{align-items:start}main{padding-block:6px}#notice{margin-bottom:-8px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}

@@ -1,0 +1,375 @@
+import {makeScene} from './scene.mjs';
+import {soundscape} from './sound.mjs';
+import {key,readState,wind,pullGesture,angle,delta,nearby,point,places,move,nextStep,clamp} from './walk.mjs';
+
+const $=id=>document.getElementById(id);
+const icons={
+  home:'M3 10 12 3l9 7v10H15v-7H9v7H3Z',
+  map:'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3z M9 2v17m6 3V5',
+  mute:'M11 4 5 9H2v6h3l6 5Z M16 9l6 6m0-6-6 6',
+  audio:'M11 4 5 9H2v6h3l6 5Z M15 8q4 4 0 8m3-11q7 7 0 14',
+  settings:'M3 7h9m6 0h3M3 17h3m6 0h9M18 7a3 3 0 1 0-6 0 3 3 0 0 0 6 0M12 17a3 3 0 1 0-6 0 3 3 0 0 0 6 0',
+  lamp:'M8 6V5a4 4 0 0 1 8 0v1M7 7h10l2 3H5z M7 10 6 19h12l-1-9M5 22h14M12 13v3',
+  bench:'M3 5h18v6H3zM2 14h20v3H2zM5 17v4m14-4v4M6 11v3m12-3v3',
+  camera:'M2 8h4l2-3h8l2 3h4v12H2z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+  close:'M6 6l12 12M18 6 6 18',
+  turn:'M20 11a8 8 0 1 0-2 7M20 5v6h-6',
+  stop:'M6 5h12v14H6Z',stand:'M12 21V3m-7 7 7-7 7 7',
+  leaf:'M20 3C20 20 9 23 5 17S4 7 20 3ZM3 21l11-11',
+  wave:'M2 8q2 3 5 0t5 0 5 0 5 0M2 15q2 3 5 0t5 0 5 0 5 0',
+  duck:'M18 11q1-7-4-7t-3 8Q5 14 2 10q0 10 10 10t6-9l4-1-4-2m-3 0h.1'
+};
+const svg=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+icons[k]+'"/></svg>';
+document.querySelectorAll('[data-icon]').forEach(e=>e.insertAdjacentHTML('afterbegin',svg(e.dataset.icon)));
+const canvas=$('world'),panel=$('panel'),main=document.querySelector('main');
+const sound=soundscape(), held=new Set();
+const arrivalYaw=[0,.12,Math.PI,-.34];
+let save;
+try{save=readState(localStorage.getItem(key));}catch{save=readState(null);save.locked=true;}
+const view={p:point(0),face:Math.PI,yaw:0,pitch:.105,zoom:4.95,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
+  walking:false,seated:false,mode:'',dest:null,changed:true};
+let lastPlace,drag,returnTo,melody,scene,noticeTimer,autoTurn=false,destinationIndex;
+function store(){
+  try{
+    if(readState(localStorage.getItem(key)).locked)save.locked=true;
+    if(!save.locked)localStorage.setItem(key,JSON.stringify(save));
+  }catch{save.locked=true;}
+}
+function notice(text,ms=3400){
+  clearTimeout(noticeTimer);
+  $('notice').textContent=text;
+  $('notice').hidden=!text;
+  if(text)noticeTimer=setTimeout(()=>$('notice').hidden=true,ms);
+}
+function hud(){
+  const site=nearby(view.p);
+  $('place').textContent=places[site]?.name||'원천호수 산책길';
+  $('ticks').textContent=save.ticks+' / 6';
+  const a=$('action');
+  const [icon,text]=view.dest?['stop','멈추기']:view.seated?['stand','일어나기']:site<0?['map','지도 열기']:[places[site].icon,places[site].action];
+  a.innerHTML=svg(icon)+text;
+  lastPlace=site;
+}
+function halt(){
+  held.clear();drag=null;
+  view.dest=null;view.walking=false;
+  autoTurn=false;
+  hud();
+}
+function close(){
+  clearInterval(melody);melody=null;
+  $('auto').setAttribute('aria-pressed','false');
+  view.mode='';view.changed=true;
+  panel.close();
+  returnTo?.focus({preventScroll:true});
+  halt();
+}
+function open(id,title){
+  if(panel.open)return;
+  returnTo=document.activeElement;
+  halt();notice('');
+  view.mode=id;view.changed=true;
+  $('title').textContent=title;
+  for(const section of panel.querySelectorAll('section'))section.hidden=section.id!==id;
+  panel.classList.toggle('tool',!['atlas','options'].includes(id));
+  panel.showModal();
+}
+$('close').onclick=close;
+panel.oncancel=e=>{e.preventDefault();close();};
+panel.onclick=e=>{
+  const r=panel.getBoundingClientRect();
+  if(e.target===panel && (e.clientX<r.left||e.clientX>r.right||e.clientY>r.bottom||e.clientY<r.top))close();
+};
+function walkTo(dest,index=-1){
+  halt();
+  destinationIndex=index;
+  view.dest=dest;view.seated=false;view.changed=true;
+  autoTurn=true;
+  notice('');hud();canvas.focus();
+}
+places.forEach((place,i)=>{
+  const button=document.createElement('button');
+  button.innerHTML='<b>'+(i+1)+'</b>'+place.name+'<small></small>';
+  button.onclick=()=>{
+    close();
+    walkTo(point(place.angle),i);
+  };
+  $('routes').append(button);
+  const x=160+Math.sin(place.angle)*121,y=132+Math.cos(place.angle)*99;
+  $('pins').insertAdjacentHTML('beforeend','<g style="cursor:pointer"><circle cx="'+x+'" cy="'+y+'" r="22" fill="transparent"/><circle cx="'+x+'" cy="'+y+'" r="14" fill="#1b3343"/><text x="'+x+'" y="'+(y+6)+'">'+(i+1)+'</text></g>');
+  $('pins').lastElementChild.onclick=()=>button.click();
+});
+function map(){
+  const a=angle(view.p);
+  const pos=(x,y)=>'translate('+x+' '+y+')';
+  $('marker').setAttribute('transform',pos(160+Math.sin(a)*98,132+Math.cos(a)*78));
+  Array.from($('routes').children).forEach((b,i)=>{
+    const current=nearby(view.p)===i;
+    b.setAttribute('aria-current',current);
+    b.querySelector('small').textContent=current?'여기':'걸어가기';
+  });
+  open('atlas','산책 지도');
+}
+$('map').onclick=map;
+function soundUI(){
+  $('sound').innerHTML=svg(save.sound?'audio':'mute');
+  $('sound').ariaLabel=$('sound').title=save.sound?'소리 끄기':'소리 켜기';
+  $('audio').checked=save.sound;
+  for(const id of ['ambient','effects'])$(id).value=save[id]*100;
+}
+function toggleSound(){
+  save.sound=!save.sound;soundUI();sound.update(save);store();
+}
+$('sound').onclick=toggleSound;
+$('audio').onchange=toggleSound;
+for(const id of ['ambient','effects'])$(id).oninput=e=>{
+  save[id]=e.target.valueAsNumber/100;
+  if(!save.sound)toggleSound();
+  else {sound.update(save);store();}
+  if(id==='effects')sound.tone(660,.16);
+};
+$('settings').onclick=()=>{
+  $('reduced').checked=view.reduced;
+  $('saveStatus').textContent=save.locked?'이번 산책은 저장하지 않아요. 기존 기록은 그대로 유지해요.':'랜턴과 소리 설정이 이 브라우저에 저장돼요.';
+  open('options','산책 설정');
+};
+$('reduced').onchange=e=>{view.reduced=e.target.checked;view.changed=true;};
+function gauge(){
+  $('count').textContent='태엽 감기  '+save.ticks+' / 6';
+  $('gauge').innerHTML=Array.from({length:6},(_,i)=>i<save.ticks?'<i class="on"></i>':'<i></i>').join('');
+  $('tip').textContent=save.ticks===6?'호수에 금빛 길이 열렸어요!':'누르거나 옆으로 밀어 불빛을 켜요.';
+  hud();
+}
+function lantern(){
+  open('lantern','노을 랜턴');
+  gauge();
+  $('wind').focus();
+}
+$('lamp').onclick=lantern;
+function turn(){
+  save=wind(save);
+  gauge();store();scene.wind();
+  sound.tone(310+save.ticks*46,.24);
+  if(save.ticks===6){
+    scene.ripple(0);
+    [523,659,784].forEach((hz,i)=>sound.tone(hz,1.3,.12*i));
+  }
+}
+const gesture=pullGesture();
+$('wind').onpointerdown=e=>{
+  if(!e.isPrimary)return;
+  gesture.start(e.clientX);
+  e.currentTarget.setPointerCapture(e.pointerId);
+};
+$('wind').onpointermove=e=>{
+  if(!e.currentTarget.hasPointerCapture(e.pointerId))return;
+  let n=gesture.drag(e.clientX);
+  while(n--)turn();
+};
+$('wind').onpointerup=e=>{if(e.isPrimary&&gesture.finish())turn();};
+$('wind').onpointercancel=()=>gesture.finish(true);
+$('wind').onclick=e=>{if(e.detail===0)turn();};
+function highlight(el){
+  el.classList.add('play');
+  clearTimeout(el.timer);
+  el.timer=setTimeout(()=>el.classList.remove('play'),480);
+}
+const keys=document.querySelector('.keys');
+function note(i){
+  sound.tone([523.25,659.25,783.99][i],1.45);
+  highlight(keys.children[i]);scene.ripple(1);
+}
+['도','미','솔'].forEach((n,i)=>{
+  const b=document.createElement('button');b.textContent=n;b.onclick=()=>note(i);
+  keys.append(b);
+});
+$('auto').onclick=()=>{
+  if(melody){clearInterval(melody);melody=null;}
+  else {
+    let i=0;
+    const play=()=>note([0,1,2,1,0,2][i++%6]);
+    play();melody=setInterval(play,850);
+  }
+  $('auto').setAttribute('aria-pressed',!!melody);
+};
+let current=0;
+function shimmer(i){
+  current=(i+6)%6;scene.touch(current);
+  sound.tone(390+current*58,.65);
+  highlight($('ripples').children[current]);
+}
+for(let i=0;i<6;i++){
+  const b=document.createElement('button');
+  b.textContent=i+1;b.ariaLabel=(i+1)+'번째 물빛';
+  b.onclick=e=>{if(!e.detail)shimmer(i);};
+  $('ripples').append(b);
+}
+function sweep(e){
+  const r=$('ripples').getBoundingClientRect();
+  const i=clamp(Math.floor((e.clientX-r.left)/r.width*6),0,5);
+  if(e.type==='pointerdown'||current!==i)shimmer(i);
+}
+$('ripples').onpointerdown=e=>{e.currentTarget.setPointerCapture(e.pointerId);sweep(e);};
+$('ripples').onpointermove=e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))sweep(e);};
+function act(){
+  if(view.dest){halt();return;}
+  if(view.seated){stand();return;}
+  const site=nearby(view.p);
+  halt();
+  view.changed=true;
+  notice('');
+  if(site===0){
+    view.seated=true;view.yaw=0;view.pitch=.1;
+    hud();canvas.focus();
+  }else if(site===1){
+    open('leaves','나뭇잎 건반');
+  }else if(site===2){
+    view.yaw=Math.PI;view.face=0;view.pitch=.26;
+    scene.ripple();sound.tone(392);sound.tone(523,.35,.24);
+    notice('오리 가족이 고개를 끄덕여요!');
+  }else if(site===3)open('reflection','물빛 만지기');
+  else map();
+}
+$('action').onclick=act;
+function stand(){view.seated=false;view.changed=true;hud();canvas.focus();}
+$('photo').onclick=()=>{
+  try{
+    view.changed=true;scene.draw(0,view,save);
+    canvas.toBlob(blob=>{
+      if(!blob){notice('사진을 만들지 못했어요. 다시 눌러 주세요.');return;}
+      const a=document.createElement('a');
+      a.download='광교호수공원-'+Date.now()+'.png';
+      a.href=URL.createObjectURL(blob);a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+      notice('노을 사진을 만들었어요.');
+    },'image/png');
+  }catch{notice('사진을 만들지 못했어요.');}
+};
+
+const arrows=['arrowright','arrowleft','arrowup','arrowdown'];
+window.addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  if(e.metaKey||e.altKey||e.ctrlKey)return;
+  if(panel.open){
+    if(view.mode==='lantern'&&k==='arrowright'){e.preventDefault();turn();}
+    if(view.mode==='reflection'&&arrows.slice(0,2).includes(k)){e.preventDefault();shimmer(current+(k==='arrowright'?1:-1));}
+    return;
+  }
+  if(!scene)return;
+  if(k==='escape'){if(view.seated)stand();else halt();return;}
+  if(k==='enter'&&e.target.closest('button,a'))return;
+  if([...arrows,'w','a','s','d','q','e'].includes(k)){
+    e.preventDefault();
+    if(!['q','e'].includes(k)){
+      if(view.dest){view.dest=null;hud();}
+      if(view.seated)stand();
+    }
+    autoTurn=false;
+    held.add(k);notice('');
+  }else if(!e.repeat){
+    if(k==='m')map();
+    if(k==='l')lantern();
+    if(k==='enter'){e.preventDefault();act();}
+  }
+});
+window.addEventListener('keyup',e=>held.delete(e.key.toLowerCase()));
+window.addEventListener('blur',()=>{halt();gesture.finish(true);});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)halt();
+  sound.update(save);
+});
+canvas.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return;
+  canvas.setPointerCapture(e.pointerId);
+  drag={x:e.clientX,y:e.clientY,yaw:view.yaw,pitch:view.pitch,moved:false};
+};
+canvas.onpointermove=e=>{
+  if(!drag||!e.isPrimary)return;
+  const x=e.clientX-drag.x,y=e.clientY-drag.y;
+  if(!drag.moved&&Math.hypot(x,y)<6)return;
+  drag.moved=true;autoTurn=false;
+  view.yaw=drag.yaw-x*.007;
+  view.pitch=clamp(drag.pitch-y*.004,-.055,.76);
+  view.changed=true;
+};
+canvas.onpointercancel=()=>{drag=null;};
+canvas.onpointerup=e=>{
+  if(drag&&e.isPrimary&&!drag.moved&&!view.seated){
+    const end=scene.floor(e.clientX,e.clientY);
+    if(end)walkTo(end);
+    else notice('나무 데크를 누르거나 지도에서 장소를 골라요.');
+  }
+  drag=null;
+};
+canvas.onwheel=e=>{view.zoom=clamp(view.zoom+e.deltaY*.004,3.1,6.45);view.changed=true;};
+function down(...names){return Number(names.some(k=>held.has(k)));}
+function update(dt){
+  if(panel.open||document.hidden)return;
+  const rotate=down('q')-down('e');
+  if(rotate){view.yaw+=rotate*dt*1.96;view.changed=true;}
+  const p=view.p;
+  let next=p;
+  if(view.dest){
+    const {result,arrived,blocked}=nextStep(p,view.dest,dt*6.2);
+    next=result;
+    if(autoTurn&&!view.reduced){
+      const a=angle(next);
+      const gap=delta(a,angle(view.dest));
+      let heading=a-Math.sign(gap)*1.1;
+      if(destinationIndex>=0)heading+=delta(heading,arrivalYaw[destinationIndex])*clamp(1-Math.abs(gap)*3,0,1);
+      view.yaw+=delta(view.yaw,heading)*Math.min(1,dt*3.5);
+      view.changed=true;
+    }
+    if(arrived||blocked){
+      view.dest=null;
+      if(autoTurn && !view.reduced && destinationIndex>=0){
+        // Look along the facade at the school and shops, over the lake elsewhere.
+        view.yaw=arrivalYaw[destinationIndex];
+        view.face=view.yaw+Math.PI;
+        view.pitch=[.105,.024,.22,.025][destinationIndex];
+      }
+      view.changed=true;
+      hud();
+    }
+  }else if(!view.seated){
+    const x=down('d','arrowright')-down('a','arrowleft');
+    const z=down('s','arrowdown')-down('w','arrowup');
+    const speed=dt*4.3/Math.max(1,Math.hypot(x,z));
+    const c=Math.cos(view.yaw),s=Math.sin(view.yaw);
+    if(x||z)next=move(p,(x*c+z*s)*speed,(-x*s+z*c)*speed);
+  }
+  view.walking=Math.hypot(next.x-p.x,next.z-p.z)>.0001;
+  if(view.walking&&(!autoTurn||view.dest))view.face+=delta(view.face,Math.atan2(next.x-p.x,next.z-p.z))*Math.min(1,dt*16);
+  view.p=next;
+  if(nearby(next)!==lastPlace)hud();
+}
+let stamp;
+function frame(now){
+  const dt=clamp((now-(stamp??now))/1000,0,.08);
+  stamp=now;
+  update(dt);scene.draw(dt,view,save);view.changed=false;
+  requestAnimationFrame(frame);
+}
+function error(e){
+  console.error(e);
+  main.hidden=true;
+  $('loading').hidden=false;
+  $('loading').querySelector('p').textContent='풍경을 열지 못했어요. WebGL 2를 지원하는 브라우저에서 다시 시도해 주세요.';
+  $('loading').querySelector('div').hidden=false;
+}
+canvas.addEventListener('webglcontextlost',error);
+makeScene(canvas).then(s=>{
+  scene=s;hud();soundUI();
+  frame(performance.now());
+  main.hidden=false;$('loading').hidden=true;
+  notice('바닥을 눌러 걷고, 화면을 끌어 둘러봐요.',5200);
+  if(save.sound){
+    const resume=()=>{
+      sound.update(save);
+      window.removeEventListener('pointerdown',resume);
+      window.removeEventListener('keydown',resume);
+    };
+    window.addEventListener('pointerdown',resume);
+    window.addEventListener('keydown',resume);
+  }
+}).catch(error);
