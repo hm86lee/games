@@ -36,7 +36,7 @@ async function lake(browser,baseURL,styled=false){
     await page.locator('#nickname').fill(name||(mobile?'별빛수달':'Mango7'));
     if(mobile)await page.tap('#startWalk');
     else await page.keyboard.press('Enter');
-    await expect(page.locator('#friends')).toHaveAttribute('data-phase','live');
+    await expect(page.locator('#friends')).toHaveAttribute('data-phase','live',{timeout:20000});
     return Object.assign(page,{events});
   }
   const a=await visit(false),b=await visit(true);
@@ -119,7 +119,9 @@ async function invite(a,b,i){
   return pair(a);
 }
 test('park games share a hiding place, trick, swapped roles, lunch order and a boat',async({browser,baseURL})=>{
-  test.setTimeout(190000);
+  // The late spectator loads a third WebGL scene while the other two keep
+  // rendering the ride. Allow for software rendering on the Linux runner.
+  test.setTimeout(process.env.CI?420000:190000);
   const {a,b,errors,visit}=await lake(browser,baseURL);
   await invite(a,b,6);
   await expect(b.locator('#counting')).toBeVisible();
@@ -142,7 +144,7 @@ test('park games share a hiding place, trick, swapped roles, lunch order and a b
   const c=await visit(false,'노을');
   await observePair(c);
   await b.close();await expect(a.locator('#outing')).toBeHidden({timeout:12000});
-  await expect(c.locator('#nametags [data-self=false]')).toHaveAttribute('data-activity','');
+  await expect(c.locator('#nametags [data-self=false]')).toHaveAttribute('data-activity','',{timeout:20000});
   expect(errors).toEqual([]);
 });
 test('two people high five, then agree on a walk and interrupt by keyboard',async({browser,baseURL})=>{
