@@ -1,11 +1,10 @@
 import * as T from '../school-days/vendor/three.module.min.js';
 import {texture} from './park.mjs';
 import {rooms,furnishings} from './plan.mjs';
-import {outfits} from './home-play.mjs';
 import {television} from './television.mjs';
 
 const pi=Math.PI;
-export function homeEffects(scene,{actor,avatar,parts,shade,eyes},round){
+export function homeEffects(scene,{actor,parts,shade,eyes},round){
   const sphere=new T.SphereGeometry(.5,18,12),cube=new T.BoxGeometry();
   const group=parent=>{const obj=new T.Group();parent.add(obj);return obj;};
   function piece(parent,geo,color,x,y,z,w,h,d){
@@ -19,30 +18,6 @@ export function homeEffects(scene,{actor,avatar,parts,shade,eyes},round){
   const tv=furnishings.find(([kind])=>kind==='tv');
   const show=television(scene,tv[1],tv[2]);
 
-  // The indoor model shares geometry with the park but has its own fabrics.
-  const fabrics=new Map();
-  avatar.traverse(obj=>{
-    if(!obj.isMesh)return;
-    const i=outfits[0].indexOf(obj.material.color.getHex());
-    if(i<1)return;
-    if(!fabrics.has(i))fabrics.set(i,obj.material.clone());
-    obj.material=fabrics.get(i);
-  });
-  const hats=field(parts.Head,4,group);
-  for(const s of [-1,1]){
-    oval(hats[1],0x87ce44,s*.112,.52,0,.33,.14,.18).rotation.z=s*.63;
-    oval(hats[2],0x5362a9,s*.3,.348,0,.296,.296,.18);
-    oval(hats[2],0xffc297,s*.3,.348,.064,.186,.186,.094);
-    oval(hats[3],0xff95a9,s*.165,.561,0,.214,.57,.175).rotation.z=-s*.25;
-    oval(hats[3],0xffead5,s*.173,.605,.06,.117,.372,.092).rotation.z=-s*.25;
-  }
-  let outfit=-1;
-  function dress(index){
-    if(index===outfit)return;
-    outfit=index;
-    for(const [i,mat] of fabrics)mat.color.setHex(outfits[index][i]);
-    hats.forEach((hat,i)=>hat.visible=i===index);
-  }
   parts.Lantern.visible=parts.Bag.visible=false;
 
   const blanket=group(scene);
@@ -133,7 +108,6 @@ export function homeEffects(scene,{actor,avatar,parts,shade,eyes},round){
   function pose(home,reduced){
     const {p,active:a,prefs}=home,kind=a?.kind;
     const t=reduced?0:a?.elapsed||0;
-    dress(prefs.outfit);
     show(a,t);
     actor.visible=kind!=='toilet';
     actor.position.set(p.x,.015,p.z);actor.rotation.set(0,home.face,0);

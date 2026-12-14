@@ -19,10 +19,10 @@ export function nameTags(){
     const width=layer.clientWidth,height=layer.clientHeight;
     const visible=new Set(),rows=[];
     function place(person,model,mine){
-      const {actor,avatar,badge,pin}=model;
+      const {actor,avatar,badge,pin,headroom}=model;
       if(!actor.visible||actor.position.distanceTo(local.actor.position)>18)return;
       point.copy(actor.position);
-      point.y+=Math.max(1.89+avatar.position.y,badge.visible?2.55:0);
+      point.y+=Math.max(1.89+avatar.position.y+headroom,badge.visible?badge.position.y+.35:0);
       point.project(camera);
       if(Math.abs(point.x)>1||Math.abs(point.y)>1||Math.abs(point.z)>1)return;
       if(pin)pin.visible=false;

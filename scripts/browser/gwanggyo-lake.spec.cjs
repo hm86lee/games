@@ -304,7 +304,23 @@ test.describe('lake at 320px',()=>{
     await expect(playing).toHaveText('벚꽃 토끼');
     await choose('이 옷 입기');await tap('backToLake');
     await expect(page.locator('#action')).toHaveText('물빛 만지기');
+    // The old release saved the right outfit but still drew a yellow coat.
+    // Sample the middle of the hood in the 320px portrait camera.
+    async function pinkHood(){
+      const shot=await page.screenshot({clip:{x:140,y:276,width:40,height:36}});
+      return page.evaluate(async png=>{
+        const img=new Image();
+        img.src='data:image/png;base64,'+png;
+        await img.decode();
+        const ctx=document.createElement('canvas').getContext('2d');
+        ctx.drawImage(img,0,0,1,1);
+        const [r,g,b]=ctx.getImageData(0,0,1,1).data;
+        return r>b+30&&b>g+8;
+      },shot.toString('base64'));
+    }
+    await expect.poll(pinkHood).toBe(true);
     await page.reload();await ready(page);
+    await expect.poll(pinkHood).toBe(true);
     expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('gwanggyo-lake.house.v1')))).toEqual({v:1,outfit:3,water:3});
     expect(await read(page)).toEqual(previous);
     expect(errors).toEqual([]);

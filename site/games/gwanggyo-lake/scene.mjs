@@ -9,6 +9,7 @@ import {glow,park,shadow,texture} from './park.mjs';
 import {evening} from './evening.mjs';
 import {sky,water} from './water.mjs';
 import {apartment} from './apartment.mjs';
+import {outfits} from './home-play.mjs';
 
 function duck(scene,baby) {
   const root=new T.Group(), head=new T.Group();
@@ -43,24 +44,47 @@ const badges=glyphs.map((path,i)=>texture(128,128,c=>{
   if(i===4){c.fillStyle='#ff7e88';c.fill(shape);}
   c.stroke(shape);
 }));
-function courier(scene,model,color){
+function hoodAccessories(head){
+  const hats=outfits.map(()=>new T.Group());
+  head.add(...hats);
+  const sphere=new T.SphereGeometry(.5,18,12);
+  function oval(index,color,x,y,z,w,h,d,tilt=0){
+    const part=new T.Mesh(sphere,new T.MeshLambertMaterial({color}));
+    part.position.set(x,y,z);part.scale.set(w,h,d);part.rotation.z=tilt;
+    hats[index].add(part);
+  }
+  for(const s of [-1,1]){
+    oval(1,0x87ce44,s*.112,.52,0,.33,.14,.18,s*.63);
+    oval(2,0x5362a9,s*.3,.348,0,.296,.296,.18);
+    oval(2,0xffc297,s*.3,.348,.064,.186,.186,.094);
+    oval(3,0xff95a9,s*.165,.561,0,.214,.57,.175,-s*.25);
+    oval(3,0xffead5,s*.173,.605,.06,.117,.372,.092,-s*.25);
+  }
+  return hats;
+}
+
+function courier(scene,model,{color,prefs}){
   const actor=new T.Group(),avatar=model.clone(),parts={};
   actor.add(avatar);
   scene.add(actor);
   avatar.scale.x=-1;
-  const dyed=new Map();
+  // Cloned models share materials. Give each walker a separate coat before
+  // making the high-five sleeve, which should follow the same colour changes.
+  const fabrics=new Map();
   avatar.traverse(p=>{
     if(p.name)parts[p.name]=p;
-    if(!color||!p.isMesh)return;
-    const hex=p.material.color.getHex();
-    if(![0xffb82d,0xffca44,0xdf7d18].includes(hex))return;
-    if(!dyed.has(hex)){
+    if(!p.isMesh)return;
+    const i=outfits[0].indexOf(p.material.color.getHex());
+    if(i<1)return;
+    if(!fabrics.has(i)){
       const mat=p.material.clone();
-      mat.color.set(color).multiplyScalar(hex===0xdf7d18?.53:1);
-      dyed.set(hex,mat);
+      if(color)mat.color.set(color).multiplyScalar(i===3?.53:1);
+      fabrics.set(i,mat);
     }
-    p.material=dyed.get(hex);
+    p.material=fabrics.get(i);
   });
+  const hats=prefs&&hoodAccessories(parts.Head);
+  let outfit=-1,headroom=0;
   const shade=shadow(actor,1.86,1.25);
   const lamp=glow(parts.Lantern,0,-.29,-.13,.97,0xffa23d);
   let pin;
@@ -89,6 +113,12 @@ function courier(scene,model,color){
   }
   let step=0,amount=0;
   function pose(dt,time,walking,seated,wave,feeling,reduced){
+    if(prefs&&outfit!==prefs.outfit){
+      outfit=prefs.outfit;
+      for(const [i,mat] of fabrics)mat.color.setHex(outfits[outfit][i]);
+      hats.forEach((hat,i)=>hat.visible=i===outfit);
+      headroom=[0,.19,.06,.4][outfit];
+    }
     step+=walking?dt*10:0;
     amount=T.MathUtils.damp(amount,walking?1:0,18,dt);
     const gait=Math.sin(feeling?.pair?.kind===WALK?feeling.t*10:step)*amount;
@@ -183,6 +213,7 @@ function courier(scene,model,color){
       parts.Lantern.visible=false;
       avatar.position.y=.115*Math.abs(sway);
     }else parts.Head.rotation.z=0;
+    if(badge.visible)badge.position.y+=headroom+avatar.position.y;
     for(const eye of eyes)eye.scale.y=i===5||i===1?.009:.036;
     if(smile)smile.scale.setScalar(i===5?1.45:1);
     if(pin){
@@ -192,10 +223,10 @@ function courier(scene,model,color){
       pin.scale.setScalar(wave?1.65:1);
     }
   }
-  return {actor,lamp,pose,avatar,badge,pin,parts,eyes,shade};
+  return {actor,lamp,pose,avatar,badge,pin,parts,eyes,shade,get headroom(){return headroom;}};
 }
 
-export async function makeScene(canvas) {
+export async function makeScene(canvas,prefs) {
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(51,1,.1,380);
   scene.fog=new T.FogExp2(0xe59b93,.0083);
@@ -216,7 +247,7 @@ export async function makeScene(canvas) {
   });
   const u=lake.uniforms,effects=evening(scene);
   const {scene:model}=await new GLTFLoader().loadAsync('./courier.glb');
-  const local=courier(scene,model),drawNames=nameTags();
+  const local=courier(scene,model,{prefs}),drawNames=nameTags();
   const {actor,lamp,pose}=local;
   let inside,indoorPlayer,indoors=false;
   const guests=new Map();
@@ -282,7 +313,7 @@ export async function makeScene(canvas) {
     if(view.home){
       if(!inside){
         inside=apartment();
-        indoorPlayer=courier(inside.scene,model);
+        indoorPlayer=courier(inside.scene,model,{prefs});
         indoorPlayer.actor.scale.setScalar(.71);
       }
       indoors=true;
@@ -314,7 +345,7 @@ export async function makeScene(canvas) {
       guest.peer=null;
     }
     for(const [id,peer] of peers){
-      if(!guests.has(id))guests.set(id,courier(scene,model,coats[id-1]));
+      if(!guests.has(id))guests.set(id,courier(scene,model,{color:coats[id-1]}));
       const guest=guests.get(id),root=guest.actor;
       let x=peer.seated?seat(id):peer.x,z=peer.seated?30.88:peer.z;
       // Two walkers can pick exactly the same map pin. Leave space for both coats.

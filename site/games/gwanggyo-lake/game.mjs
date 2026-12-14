@@ -642,7 +642,7 @@ function error(e){
   $('loading').querySelector('div').hidden=false;
 }
 canvas.addEventListener('webglcontextlost',error);
-makeScene(canvas).then(s=>{
+makeScene(canvas,play.prefs).then(s=>{
   scene=s;hud();soundUI();
   frame(performance.now());
   main.hidden=false;$('loading').hidden=true;
