@@ -31,7 +31,17 @@
       <button id="friends" class="glass" data-icon="group" aria-haspopup="dialog" title="함께 걷기 (P)"><span id="presence" aria-live="polite">함께 걷기</span></button>
       <button id="hello" class="glass" data-icon="hand" hidden title="손 흔들기 (H)">손 흔들기</button>
     </div>
+    <button id="near" class="glass" hidden title="친구 선택 (F)"></button>
     <footer>
+      <div id="keepsake" class="glass" hidden><a id="download">기념사진 저장</a><button id="discard" data-icon="close" aria-label="기념사진 닫기"></button></div>
+      <section id="social" class="glass" aria-label="친구와 놀기" hidden>
+        <div class="bar"><button id="switch" title="다음 친구"></button><small id="range"></small><button id="dismiss" aria-label="친구 메뉴 닫기" data-icon="close"></button></div>
+        <div id="expressions"></div>
+        <div id="choices" hidden></div>
+        <div class="bar"><button id="hideFriend"></button><button id="more" hidden>함께 놀기</button></div>
+      </section>
+      <div id="invitation" class="glass" hidden></div>
+      <button id="reply" class="glass" hidden data-icon="hand"></button>
       <div id="notice" class="glass" role="status" hidden></div>
       <div class="glass actions">
         <button id="lamp" class="gold" data-icon="lamp"><span>랜턴<span id="ticks"></span></span></button>
@@ -55,7 +65,7 @@
         </svg>
       </div>
       <div id="routes"></div>
-      <small>장소를 고르면 가까운 길로 걸어가요.</small>
+      <small id="mapHint">장소를 고르면 가까운 길로 걸어가요.</small>
     </section>
     <section id="together" hidden>
       <p>친구와 같은 번호를 고르세요.<br>한 호수에 8명까지 함께 걸어요.</p>
@@ -63,6 +73,7 @@
         <button>1번 호수</button><button>2번 호수</button><button>3번 호수</button>
       </div>
       <p id="companyStatus" role="status"></p>
+      <label>요청 받지 않기<input id="quiet" type="checkbox"></label>
       <button id="leave" hidden>나가서 혼자 걷기</button>
       <small>공개 산책방에서는 게임 속 위치와 동작만 보여요. 이름이나 실제 위치는 묻지 않아요.</small>
     </section>
@@ -70,6 +81,7 @@
       <button id="wind" aria-label="태엽 한 칸 감기">
         <i data-icon="lamp"></i><span><b id="count"></b><span id="gauge"></span></span><i data-icon="turn"></i>
       </button>
+      <small id="shared" hidden></small>
       <p id="tip" aria-live="polite"></p>
     </section>
     <section id="leaves" hidden>
@@ -86,7 +98,7 @@
       <h3>산책하는 법</h3>
       <p>바닥을 누르면 그곳까지 걸어요. 화면을 끌어 둘러보고 휠로 거리를 조절해요. 지도에서 가고 싶은 곳을 골라도 돼요.</p>
       <p>방향키 또는 WASD로 걷기 · Q/E로 회전<br>M 지도 · L 랜턴 · Enter 행동 · Esc 취소</p>
-      <p>P 함께 걷기 · H 손 흔들기</p>
+      <p>P 함께 걷기 · H 손 흔들기 · F 친구 선택</p>
       <p id="saveStatus"></p>
     </section>
   </dialog>

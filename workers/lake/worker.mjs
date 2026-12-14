@@ -1,4 +1,6 @@
 // All presence lives on the sockets. No database rows or user profiles.
+import {actions,begin,journey,packet,WALK,PHOTO,SIT} from '../../site/games/gwanggyo-lake/duet.mjs';
+
 const origin='https://hm86lee.github.io';
 const capacity=8;
 
@@ -23,69 +25,242 @@ function valid(p){
   return !(Math.abs(x+275)<154 && Math.abs(z-3100)<76);
 }
 
+const key=()=>crypto.randomUUID().replaceAll('-','').slice(0,16);
+const index=(n,count)=>Number.isInteger(n)&&n>=0&&n<count;
+const distance=(a,b)=>Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1])/100;
+const allowed=(a,b)=>!a.hidden?.includes(b.sid)&&!b.hidden?.includes(a.sid);
+function send(member,message){
+  if(member.ws.readyState!==1)return;
+  try{member.ws.send(JSON.stringify(message));}catch{member.ws.close(1011,'send');}
+}
+function broadcast(room,message,filter=()=>true){
+  for(const member of room)if(filter(member.s))send(member,message);
+}
+function snapshot({id,p,sid,social}){
+  return {id,p,...(sid?{sid,social}:{} )};
+}
+
+function lights(room){
+  return room.find(m=>m.s.light)?.s.light??{ticks:0,people:[],complete:0};
+}
+function glowState({ticks,people,complete}){
+  return {type:'lights',ticks,count:people.length,complete};
+}
+function share(room,light){
+  for(const m of room){
+    m.s.light=light;save(m);
+    if(m.s.social)send(m,glowState(light));
+  }
+}
+function both(room,ids){
+  return ids.map(id=>room.find(m=>m.s.sid===id));
+}
+function save(m){m.ws.serializeAttachment(m.s);}
+function validPair(room,a,b,kind){
+  if(!a?.social||!b?.social||!allowed(a,b)||b.quiet||a.p?.[3]!==0||b.p?.[3]!==0||distance(a,b)>5)return false;
+  // The strip in front of the bench has no radial exit.
+  if([a,b].some(({p:[x,z]})=>z>0&&z<3025&&x>-465&&x<-92))return false;
+  return kind!==SIT||[a,b].every(({p:[x,z]})=>Math.abs(Math.atan2(x,z))<.155)
+    &&!room.some(m=>m.s.p?.[3]===2||m.s.pair?.kind===SIT);
+}
+function offer(room,ask){
+  for(const m of both(room,ask.ids)){
+    m.s.ask=ask;save(m);
+    send(m,{type:'ask',ask});
+  }
+}
+function retract(room,ask,reason){
+  for(const m of both(room,ask.ids)){
+    if(m?.s.ask?.key!==ask.key)continue;
+    delete m.s.ask;save(m);
+    send(m,{type:'retract',key:ask.key,reason});
+  }
+}
+function start(room,pair){
+  for(const m of both(room,pair.ids)){
+    delete m.s.ask;m.s.pair=pair;save(m);
+  }
+  broadcast(room,{type:'pair',pair},s=>s.social);
+}
+function finish(room,pair,now){
+  for(const m of both(room,pair.ids)){
+    if(m?.s.pair?.key!==pair.key)continue;
+    if(m.s.ask)retract(room,m.s.ask,'cancel');
+    delete m.s.pair;
+    m.s.p[3]=0;save(m);
+    broadcast(room,{type:'pose',...snapshot(m.s)},s=>!s.social);
+  }
+  broadcast(room,{type:'end',key:pair.key,now},s=>s.social);
+}
+// Absolute deadlines survive hibernation. Settle them before accepting any
+// input. Clients also release the UI locally at the same server time.
+function settle(room,now){
+  for(const {s} of room){
+    if(s.ask&&s.ask.until<=now)retract(room,s.ask,'timeout');
+    if(s.pair)s.p=packet(s.pair,s.pair.ids.indexOf(s.sid),now);
+  }
+  for(const {s} of room)if(s.pair?.end&&s.pair.end<=now)finish(room,s.pair,now);
+}
 export class LakeRoom {
   constructor(ctx){
     this.ctx=ctx;
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
   }
+  members(){
+    return this.ctx.getWebSockets().map(ws=>({ws,s:ws.deserializeAttachment()})).filter(m=>m.s);
+  }
+  enter(socket){
+    const room=this.members();
+    if(room.length>=capacity)return false;
+    let id=1;
+    while(room.some(m=>m.s.id===id))id++;
+    const now=Date.now(),sid=key();
+    settle(room,now);
+    this.ctx.acceptWebSocket(socket);
+    socket.serializeAttachment({id,sid,p:null,at:now,tokens:20,wave:0,hidden:[]});
+    socket.send(JSON.stringify({type:'hello',id,sid,now,peers:room.filter(m=>m.s.p).map(m=>snapshot(m.s))}));
+    return true;
+  }
   fetch(){
     const [client,socket]=Object.values(new WebSocketPair());
-    const peers=this.ctx.getWebSockets().map(ws=>ws.deserializeAttachment()).filter(Boolean);
-    if(peers.length>=capacity){
+    if(!this.enter(socket)){
       socket.accept();
       socket.close(4001,'full');
-    }else{
-      let id=1;
-      while(peers.some(p=>p.id===id))id++;
-      this.ctx.acceptWebSocket(socket);
-      socket.serializeAttachment({id,p:null,at:Date.now(),tokens:20,wave:0});
-      socket.send(JSON.stringify({type:'hello',id,peers:peers.filter(s=>s.p).map(({id,p})=>({id,p}))}));
     }
     return new Response(null,{status:101,webSocket:client});
   }
-  sendOthers(sender,message){
-    const payload=JSON.stringify(message);
-    for(const peer of this.ctx.getWebSockets()){
-      if(peer===sender||peer.readyState!==1)continue;
-      try{peer.send(payload);}catch{peer.close(1011,'send');}
+  command(room,me,cmd,now){
+    const a=me.s,[op,value,target]=cmd;
+    if(op==='join'&&!a.social&&!a.p&&a.sid&&index(value,2)){
+      a.social=true;a.quiet=!!value;
+      const pairs=room.filter(m=>m.s.pair?.ids[0]===m.s.sid&&m.s.pair).map(m=>m.s.pair);
+      send(me,{type:'clock',now,pairs,light:glowState(lights(room))});
+      a.light=lights(room);
+      return;
     }
+    if(!a.social||!a.p)return;
+    const b=target&&room.find(m=>m.s.sid===target&&m!==me&&m.s.p&&m.ws.readyState===1)?.s;
+    const fail=()=>send(me,{type:'unavailable'});
+    if(op==='wind'&&index(value,7)&&value>0){
+      if(now-(a.wind||0)<180)return;
+      a.wind=now;
+      let light=lights(room);
+      if(light.ticks===6){
+        if(now-light.complete<9000)return;
+        light={ticks:0,people:[],complete:0};
+      }
+      if(!light.people.includes(a.sid))light.people.push(a.sid);
+      light.ticks=Math.min(light.people.length>1?6:5,light.ticks+value);
+      if(light.ticks===6)light.complete=now;
+      share(room,light);
+    }else if(op==='note'&&index(value,3)){
+      if(now-(a.note||0)<165||Math.abs(Math.atan2(a.p[0],a.p[1])+2.16)>.156)return;
+      a.note=now;
+      broadcast(room,{type:'note',sid:a.sid,value},s=>s!==a&&s.social&&s.p&&distance(a,s)<=12&&allowed(a,s));
+    }else if(op==='ask'&&index(value,actions.length)){
+      if(a.ask||a.pair||b?.ask||b?.pair||now<(a.next||0)||!validPair(room,a,b,value))return fail();
+      a.next=now+4000;
+      offer(room,{key:key(),kind:value,ids:[a.sid,b.sid],until:now+15000});
+    }else if(op==='answer'&&index(value,2)){
+      const ask=a.ask;
+      if(!ask||ask.key!==target||ask.ids[1]!==a.sid)return fail();
+      if(!value)return retract(room,ask,'decline');
+      const from=both(room,ask.ids)[0];
+      if(!from||from.ws.readyState!==1||from.s.ask?.key!==target)return retract(room,ask,'cancel');
+      if(ask.dest!=null){
+        if(a.pair?.key!==ask.link||from.s.pair?.key!==ask.link)return retract(room,ask,'cancel');
+        start(room,journey(a.pair,ask.dest,now));
+      }else{
+        if(!validPair(room,from.s,a,ask.kind))return retract(room,ask,'cancel');
+        start(room,begin(ask,from.s,a,now));
+      }
+    }else if(op==='end'){
+      if(a.ask?.key&&a.ask.key===value)retract(room,a.ask,'cancel');
+      else if(a.pair?.key&&a.pair.key===value)finish(room,a.pair,now);
+    }else if(op==='route'&&index(value,4)&&a.pair?.kind===WALK&&a.pair.key===target){
+      const other=a.pair.ids.find(id=>id!==a.sid);
+      const friend=room.find(m=>m.s.sid===other)?.s;
+      if(a.ask||friend?.quiet||friend?.pair?.key!==target||now<(a.propose||0)||now<a.pair.at+850)return fail();
+      a.propose=now+4000;
+      offer(room,{key:key(),link:target,ids:[a.sid,other],dest:value,until:now+15000});
+    }else if(op==='pose'&&index(value,3)&&a.pair?.kind===PHOTO&&a.pair.key===target&&now<a.pair.at+5000){
+      a.pair.poses[a.pair.ids.indexOf(a.sid)]=value;
+      start(room,a.pair);
+    }else if(op==='quiet'&&index(value,2)){
+      a.quiet=!!value;
+      if(a.quiet&&a.ask?.ids[1]===a.sid)retract(room,a.ask,'cancel');
+    }else if(op==='hide'&&index(value,2)&&b?.sid){
+      a.hidden=a.hidden.filter(id=>id!==target);
+      if(value){
+        a.hidden.push(target);
+        if(a.ask?.ids.includes(target))retract(room,a.ask,'cancel');
+        if(a.pair?.ids.includes(target))finish(room,a.pair,now);
+      }
+    }else if(op==='feel'&&index(value,7)&&!a.pair&&!b?.pair&&b?.social&&allowed(a,b)&&distance(a,b)<=5&&now-a.wave>=1500){
+      a.wave=now;
+      broadcast(room,{type:'feel',sid:a.sid,value,target,now},s=>s.social&&allowed(a,s));
+    }else send(me,{type:'unavailable'});
   }
   webSocketMessage(socket,message){
-    const state=socket.deserializeAttachment();
-    if(!state)return;
-    const now=Date.now();
-    state.tokens=Math.min(20,state.tokens+Math.max(0,now-state.at)*.012)-1;
-    state.at=now;
-    if(state.tokens<0||typeof message!=='string'||message.length>64){
+    const room=this.members(),me=room.find(m=>m.ws===socket);
+    if(!me)return;
+    const a=me.s,now=Date.now();
+    settle(room,now);
+    a.tokens=Math.min(20,a.tokens+Math.max(0,now-a.at)*.012)-1;
+    a.at=now;
+    if(a.tokens<0||typeof message!=='string'||message.length>96){
       socket.close(1008,'limit');
       return;
     }
-    let p;
     if(message==='wave'){
-      if(state.p && now-state.wave>=1800){
-        state.wave=now;
-        this.sendOthers(socket,{type:'wave',id:state.id});
+      if(a.p&&!a.pair&&now-a.wave>=1500){
+        a.wave=now;
+        broadcast(room,{type:'wave',id:a.id,sid:a.sid},s=>s!==a&&allowed(a,s));
       }
     }else{
+      let p;
       try{p=JSON.parse(message);}catch{}
-      if(!valid(p)){socket.close(1008,'pose');return;}
-      if(p[3]===2 && state.p?.[3]!==2){
-        const occupied=this.ctx.getWebSockets().filter(s=>s.deserializeAttachment()?.p?.[3]===2);
-        if(occupied.length>=2){
+      if(Array.isArray(p)&&typeof p[0]==='string'){
+        this.command(room,me,p,now);
+      }else{
+        if(!valid(p)){socket.close(1008,'pose');return;}
+        if(a.pair){save(me);return;}
+        if(a.ask&&(p[3]!==0||p[0]!==a.p[0]||p[1]!==a.p[1]))retract(room,a.ask,'cancel');
+        if(p[3]===2&&a.p?.[3]!==2&&room.filter(m=>m.s.p?.[3]===2||m.s.pair?.kind===SIT).length>=2){
           p[3]=0;
-          socket.send(JSON.stringify({type:'stand',id:state.id}));
+          send(me,{type:'stand',id:a.id});
         }
+        a.p=p;
+        broadcast(room,{type:'pose',...snapshot(a)},s=>s!==a);
       }
-      state.p=p;
-      this.sendOthers(socket,{type:'pose',id:state.id,p});
     }
-    socket.serializeAttachment(state);
+    socket.serializeAttachment(a);
   }
   depart(socket){
-    const state=socket.deserializeAttachment();
-    if(!state)return;
+    const room=this.members();
+    // The closing socket can already be absent from getWebSockets().
+    let me=room.find(m=>m.ws===socket);
+    if(!me){
+      const s=socket.deserializeAttachment();
+      if(!s)return;
+      me={ws:socket,s};room.push(me);
+    }
+    const now=Date.now();
+    settle(room,now);
+    if(me.s.ask)retract(room,me.s.ask,'cancel');
+    if(me.s.pair)finish(room,me.s.pair,now);
+    const {id,p,sid}=me.s;
+    const light=lights(room);
+    if(light.people.includes(sid)){
+      light.people=light.people.filter(id=>id!==sid);
+      share(room.filter(m=>m!==me),light);
+    }
     socket.serializeAttachment(null);
-    if(state.p)this.sendOthers(socket,{type:'leave',id:state.id});
+    if(p)broadcast(room,{type:'leave',id,sid},s=>s!==me.s);
+    for(const {ws,s} of room)if(s!==me.s&&s.hidden?.includes(sid)){
+      s.hidden=s.hidden.filter(k=>k!==sid);
+      ws.serializeAttachment(s);
+    }
   }
   webSocketClose(socket,code){
     this.depart(socket);

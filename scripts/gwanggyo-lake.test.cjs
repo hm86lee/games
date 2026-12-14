@@ -106,3 +106,135 @@ test('both directions, the wrap around the willow and bench clearance keep feet 
     assert.equal(nearby(p),i);
   }
 });
+
+async function fixture(t){
+  const {LakeRoom}=await server;
+  globalThis.WebSocketRequestResponsePair=class {};
+  let now=100000;
+  t.mock.method(Date,'now',()=>now);
+  t.after(()=>{delete globalThis.WebSocketRequestResponsePair;});
+  const sockets=new Set();
+  const room=()=>new LakeRoom({getWebSockets:()=>[...sockets],acceptWebSocket:s=>sockets.add(s),setWebSocketAutoResponse(){}});
+  function join(x=0,z=3200){
+    const s={
+      readyState:1,log:[],
+      serializeAttachment(data){this.data=structuredClone(data);},
+      deserializeAttachment(){return structuredClone(this.data);},
+      send(raw){this.log.push(JSON.parse(raw));},
+      input(...cmd){room().webSocketMessage(this,JSON.stringify(cmd));},
+      close(){this.readyState=3;room().depart(this);sockets.delete(this);}
+    };
+    if(!room().enter(s))return null;
+    s.sid=s.data.sid;s.input('join',0);s.input(x,z,314,0);
+    return s;
+  }
+  return {join,pass:n=>now+=n};
+}
+
+test('only the recipient can consent, competing requests, hidden, far and expired peers are rejected',async t=>{
+  const {join,pass}=await fixture(t),a=join(),b=join(125),c=join(250),d=join(900,3100);
+  a.input('ask',0,d.sid);
+  assert.equal(d.data.ask,undefined);
+  b.input('quiet',1);
+  a.input('ask',0,b.sid);
+  assert.equal(b.data.ask,undefined);
+  b.input('quiet',0);
+  b.input('hide',1,a.sid);
+  a.input('feel',4,b.sid);
+  a.input('ask',0,b.sid);
+  assert.equal(b.data.ask,undefined);
+  assert.ok(!b.log.some(e=>e.type==='feel'));
+  b.input('hide',0,a.sid);
+  a.input('ask',0,b.sid);
+  const key=b.data.ask.key;
+  c.input('ask',2,b.sid);
+  a.input('answer',1,key);
+  c.input('answer',1,key);
+  assert.equal(a.data.pair,undefined);
+  assert.equal(c.data.ask,undefined);
+  b.input('answer',0,key);
+  assert.equal(a.log.at(-1).reason,'decline');
+  a.input('ask',0,b.sid);
+  assert.equal(a.data.ask,undefined);
+  pass(4001);a.input('ask',0,b.sid);a.input('end',a.data.ask.key);
+  assert.equal(b.log.at(-1).reason,'cancel');
+  pass(4001);a.input('ask',0,b.sid);
+  pass(15001);b.input('answer',1,b.data.ask.key);
+  assert.equal(a.log.at(-1).reason,'timeout');
+  assert.equal(b.data.pair,undefined);
+  a.input('ask',0,b.sid);b.input(126,3200,314,1);
+  assert.equal(a.data.ask,undefined);
+});
+
+test('hibernated pairs agree on time and release seats and session keys on departure',async t=>{
+  const {join,pass}=await fixture(t),a=join(),b=join(125),c=join(250);
+  for(const kind of [0,1,2,4,5,3]){
+    a.input('ask',kind,b.sid);
+    b.input('answer',1,b.data.ask.key);
+    assert.deepEqual(a.data.pair,b.data.pair);
+    assert.deepEqual(a.data.pair,c.log.at(-1).pair);
+    pass(2000);
+    if(kind===3)break;
+    if(kind===5){
+      b.input('route',1,b.data.pair.key);
+      assert.equal(a.data.pair.dest,undefined);
+      a.input('answer',1,a.data.ask.key);
+      assert.equal(a.data.pair.dest,1);
+    }
+    a.input('end',a.data.pair.key);
+    assert.equal(b.data.pair,undefined);
+    pass(2500);a.input(0,3200,314,0);b.input(125,3200,314,0);
+  }
+  c.input(250,3200,314,2);
+  assert.equal(c.data.p[3],0);
+  b.close();
+  assert.equal(a.data.pair,undefined);
+  const fresh=join(125);
+  assert.equal(fresh.data.id,2);assert.notEqual(fresh.sid,b.sid);
+  pass(4000);a.input('ask',3,b.sid);
+  assert.equal(fresh.data.ask,undefined);
+  a.input('ask',3,fresh.sid);
+  assert.ok(fresh.data.ask);
+});
+
+test('companion lanes stay clear of bench and preserve spacing on every route',async()=>{
+  const {begin,journey,sample,WALK}=await import('../site/games/gwanggyo-lake/duet.mjs');
+  let pair=begin({kind:WALK},{p:[0,3200,314,0]},{p:[125,3198,314,0]},0);
+  for(const dest of [1,3,0,2,1,0]){
+    pair=journey(pair,dest,40000);
+    for(let now=pair.at;now<pair.at+24000;now+=30){
+      const [a,b]=[0,1].map(i=>sample(pair,i,now));
+      assert.ok(Math.abs(Math.hypot(a.x-b.x,a.z-b.z)-1.18)<.001);
+      for(const {x,z} of [a,b]){
+        assert.ok(Math.hypot(x,z)<34);
+        assert.ok(Math.abs(x+2.75)>=1.55||Math.abs(z-31)>=.77);
+      }
+    }
+  }
+});
+
+test('two contributors complete one shared ribbon and only neighbours hear validated notes',async t=>{
+  const {join,pass}=await fixture(t),a=join(),b=join(125),c=join(-2660,-1778);
+  a.input('wind',6);
+  assert.equal(b.log.at(-1).ticks,5);
+  a.input('wind','4');
+  b.input('wind',1);
+  assert.equal(a.log.at(-1).ticks,6);
+  assert.equal(c.log.at(-1).count,2);
+  a.input('note',2);
+  assert.ok(!b.log.some(e=>e.type==='note'));
+  a.input(-2660,-1778,0,0);
+  pass(200);a.input('note',1);a.input('note',2);
+  assert.equal(c.log.filter(e=>e.type==='note').length,1);
+  assert.ok(!b.log.some(e=>e.type==='note'));
+  const crowd=Array.from({length:5},(_,i)=>join(i*100));
+  assert.equal(join(),null);
+  const other=crowd.at(-1);
+  assert.equal(other.log[0].peers.length,7);
+  pass(1000);a.input('ask',5,c.sid);c.input('answer',1,c.data.ask.key);
+  const n=other.log.length;
+  pass(2000);
+  assert.equal(other.log.length,n);
+  c.close();
+  assert.equal(a.data.pair,undefined);
+});

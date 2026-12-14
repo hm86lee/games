@@ -41,7 +41,7 @@ export function water(scene) {
   const mirror=new T.PerspectiveCamera();
   const uniforms={
     lake:{value:reflection.texture},time:{value:0},lit:{value:0},
-    flash:{value:0},selected:{value:0},pulse:{value:0},
+    shared:{value:0},people:{value:0},flash:{value:0},selected:{value:0},pulse:{value:0},
     ring:{value:new T.Vector2()},age:{value:3}
   };
   const mesh=new T.Mesh(new T.CircleGeometry(31,160), new T.ShaderMaterial({
@@ -52,7 +52,7 @@ export function water(scene) {
         gl_Position=screen=projectionMatrix*viewMatrix*vec4(pos,1.);
       }`,
     fragmentShader:`uniform sampler2D lake;
-      uniform float time,lit,flash,selected,pulse,age;
+      uniform float time,lit,shared,people,flash,selected,pulse,age;
       uniform vec2 ring;
       varying vec3 pos; varying vec4 screen;
       float hash(vec2 p){return fract(sin(dot(p,vec2(57.4,92.7)))*42758.545);}
@@ -81,6 +81,9 @@ export function water(scene) {
         float glitter=smoothstep(.61,.81,a*.56+b*.55);
         float band=exp(-path*.97)*lit;
         c+=vec3(1.,.56,.13)*(band*(.22+glitter*3.1+.38*flash)+column*(glitter+.22)+max(wave,0.)*.65);
+        float reach=smoothstep(28.-shared*60.,31.-shared*60.,p.y);
+        float ribbon=exp(-abs(p.x+1.3+sin(p.y*.49+t)*1.4)*.92);
+        c+=vec3(.44,.86,1.)*(ribbon*reach*shared*(.2+3.5*glitter)+people*.76*glitter);
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`

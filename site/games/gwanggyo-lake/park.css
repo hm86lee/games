@@ -101,3 +101,42 @@ h3{font-size:15px;margin-top:18px;color:var(--honey)}
 @media(max-width:370px){.identity{padding-right:7px}.identity div{max-width:91px}.identity small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.actions button{padding:0 8px}}
 @media(max-height:480px){.chart{display:none}dialog.tool{padding:5px 12px 9px}#wind{height:56px}header{align-items:start}main{padding-block:6px}#notice{margin-bottom:-8px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+#near{align-self:start;padding:0 14px;margin-top:6px;font-size:13px;color:#ffdfac}
+.company:has(+ #near:not([hidden])){margin-bottom:0}
+#near:not([hidden]){margin-bottom:auto}
+#social,#invitation,#reply{padding:7px 13px;border-radius:22px;font-size:14px}
+#social,#invitation{width:min(360px,100vw - 20px);max-height:50dvh;overflow:auto;overscroll-behavior:contain}
+#social .bar{margin:0}
+#social button,#invitation button{padding:0 8px;gap:4px}
+#switch:before{content:'';width:10px;height:10px;border-radius:50%;background:var(--coat)}
+#switch.multi:after{content:' ›';font-size:20px}
+#social small,#hideFriend{font-size:12px}
+#hideFriend{color:#dacdce}
+#more,#reply{color:#ffe0a6}
+#expressions,#choices{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:4px 0}
+#expressions button,#choices button{font-size:12px;white-space:nowrap;padding:4px;border-radius:13px;background:#ffffff12;flex-direction:column;line-height:1.2}
+#expressions svg{width:22px;height:22px;color:#ffcd83}
+#expressions button:hover,#choices button:hover{background:#497177}
+#expressions button:nth-child(5) svg{color:#ff9b9f}
+button:disabled{opacity:.48;cursor:default}
+#together label{font-size:14px;min-height:44px}
+footer:has(#social:not([hidden])) :is(.actions,#notice,#reply),footer:has(#invitation:not([hidden])) #notice{display:none}
+@media(max-height:480px){#social{position:absolute;bottom:6px;right:12px;max-height:94dvh;width:280px}#near{margin-top:2px}}
+@media(prefers-reduced-motion:no-preference){#social,#invitation,#reply{animation:appear .22s ease-out}}
+@keyframes appear{from{opacity:0;transform:translateY(6px)}}
+
+#choices{grid-template-columns:repeat(3,1fr)}
+#choices button{font-size:13px}
+#more{background:#ffe3b91a}
+#invitation{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap}
+#proposal{width:100%;text-align:center;color:#ffe3ae;font-size:14px;margin-top:4px}
+#invitation button{background-color:#ffffff13;font-size:13px;min-width:62px}
+#invitation button[aria-pressed=true]{color:#172432;background:#ffdd99;opacity:1}
+#invitation:not([hidden])~.actions,#invitation:not([hidden])~#reply{display:none}
+@media(max-height:480px){#invitation{position:absolute;right:10px;bottom:6px;width:220px}}
+
+#keepsake{display:flex;border-radius:30px;padding-left:16px;color:#ffda91;font-size:14px}
+#shared{font-size:13px;color:#97f4db}
+#invitation:has(#pose0){width:min(390px,100vw - 20px)}
+#invitation:has(#pose0) button{min-width:50px;padding:0 7px;font-size:12px}

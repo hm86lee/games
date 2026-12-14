@@ -8,9 +8,16 @@ export function pack(view){
   return [Math.round(x*100),Math.round(z*100),Math.round(face*100),view.seated?2:view.walking?1:0];
 }
 
-export function together(view,refresh,notice){
+export function together(view,refresh,notice,event){
   const peers=new Map();
   let socket,room=0,self=0,phase='solo',retry,timer,ping,away,attempt=0;
+  let sid,joined,offset=0;
+  const now=()=>performance.now()+offset;
+  function send(...cmd){
+    if(!sid||socket?.readyState!==1)return false;
+    socket.send(JSON.stringify(cmd));
+    return true;
+  }
   let previous='',lastSend=0,lastWave=0;
   function status(next){
     phase=next;
@@ -19,7 +26,7 @@ export function together(view,refresh,notice){
   function clear(){
     clearTimeout(timer);clearTimeout(retry);clearInterval(ping);
     const old=socket;
-    socket=null;self=0;peers.clear();previous='';
+    socket=null;self=0;sid=null;lastWave=0;event({type:'clear'});peers.clear();previous='';
     old?.close();
   }
   function stop(){
@@ -39,16 +46,16 @@ export function together(view,refresh,notice){
     retry=setTimeout(connect,Math.min(20000,1000*2**(attempt-1))+Math.random()*400);
   }
   function publish(now){
-    if(!self||now-lastSend<150||socket.readyState!==1||socket.bufferedAmount>1024)return;
+    if(view.pair||!self||now-lastSend<150||socket.readyState!==1||socket.bufferedAmount>1024)return;
     lastSend=now;
     const payload=JSON.stringify(pack(view));
     if(payload!==previous){
       socket.send(payload);previous=payload;
     }
   }
-  function pose({id,p}){
+  function pose({id,p,sid,social}){
     if(!validId(id)||id===self||!Array.isArray(p)||p.length!==4||!p.every(Number.isInteger))return;
-    const peer=peers.get(id)??{id,waveUntil:0};
+    const peer=peers.get(id)?.sid===sid&&peers.has(id)?peers.get(id):{id,sid,social,waveUntil:0};
     Object.assign(peer,{x:p[0]/100,z:p[1]/100,face:p[2]/100,walking:p[3]===1,seated:p[3]===2});
     peers.set(id,peer);
   }
@@ -56,10 +63,25 @@ export function together(view,refresh,notice){
     if(data==='pong'){clearTimeout(timer);return;}
     let msg;
     try{msg=JSON.parse(data);}catch{return;}
-    if(!validId(msg?.id))return;
+    if(msg?.type==='clock'){
+      offset=msg.now-(performance.now()+joined)/2;
+      if(msg.light)event(msg.light);
+      for(const pair of msg.pairs||[])event({type:'pair',pair});
+      return;
+    }
+    if(!validId(msg?.id)){
+      if(self&&msg?.type)event(msg);
+      return;
+    }
     const id=msg.id;
     if(msg.type==='hello'&&!self&&Array.isArray(msg.peers)){
       clearTimeout(timer);attempt=0;self=id;
+      sid=msg.sid;
+      joined=performance.now();
+      if(sid){
+        offset=msg.now-joined;
+        send('join',Number(!!view.quiet));
+      }
       msg.peers.forEach(pose);
       // Spread simultaneous arrivals along the deck, without moving returning walkers.
       if(view.p.x===0&&view.p.z===32&&!view.seated&&(peers.size||id>1)){
@@ -85,9 +107,11 @@ export function together(view,refresh,notice){
         pose(msg);
         if(isNew&&peers.has(id))notice(names[id-1]+' 비옷 친구가 왔어요.');
       }else if(msg.type==='wave'&&peers.has(id)){
+        if(peers.get(id).hidden)return;
         peers.get(id).waveUntil=performance.now()+2000;
         notice(names[id-1]+' 비옷 친구가 손을 흔들어요!');
       }else if(msg.type==='leave'){
+        if(msg.sid&&msg.sid!==peers.get(id)?.sid)return;
         if(peers.delete(id))notice(names[id-1]+' 비옷 친구가 산책을 마쳤어요.');
       }else return;
       status('live');
@@ -133,5 +157,5 @@ export function together(view,refresh,notice){
     if(document.hidden)away=setTimeout(pause,15000);
     else resume();
   });
-  return {join,stop,wave,publish,peers,get self(){return self;}};
+  return {join,stop,wave,publish,peers,now,send,get sid(){return sid;},get self(){return self;}};
 }

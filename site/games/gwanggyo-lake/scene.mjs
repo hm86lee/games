@@ -2,7 +2,10 @@ import * as T from '../school-days/vendor/three.module.min.js';
 import {GLTFLoader} from '../school-days/vendor/loaders/GLTFLoader.js';
 import {angle,deck,places,point,clamp,delta} from './walk.mjs';
 import {coats} from './together.mjs';
-import {glow,park,shadow} from './park.mjs';
+import {BOW,FIVE,PHOTO,DANCE,SIT,WALK} from './duet.mjs';
+import {glyphs} from './social.mjs';
+import {glow,park,shadow,texture} from './park.mjs';
+import {evening} from './evening.mjs';
 import {sky,water} from './water.mjs';
 
 function duck(scene,baby) {
@@ -30,6 +33,14 @@ function duck(scene,baby) {
   return {root,head,wake};
 }
 
+const badges=glyphs.map((path,i)=>texture(128,128,c=>{
+  c.fillStyle='#fff4d5';c.beginPath();c.arc(64,64,58,0,Math.PI*2);c.fill();
+  c.strokeStyle=['#ce6a29','#426b74','#a65637','#538456','#df4760','#bf6524','#ac6513'][i];
+  c.translate(16,16);c.scale(4,4);c.lineWidth=2;c.lineJoin='round';c.lineCap='round';
+  const shape=new Path2D(path);
+  if(i===4){c.fillStyle='#ff7e88';c.fill(shape);}
+  c.stroke(shape);
+}));
 function courier(scene,model,color){
   const actor=new T.Group(),avatar=model.clone(),parts={};
   actor.add(avatar);
@@ -55,11 +66,32 @@ function courier(scene,model,color){
     pin=new T.Mesh(new T.OctahedronGeometry(.115),new T.MeshBasicMaterial({color}));
     actor.add(pin);
   }
+  const badge=new T.Sprite(new T.SpriteMaterial({map:badges[0],depthWrite:false}));
+  actor.add(badge);
+  const eyes=parts.Head.children.filter(p=>p.material?.color?.getHex()===0x38272e);
+  const smile=parts.Head.children.find(p=>p.material?.color?.getHex()===0x983e34);
+  // A bent elbow keeps the cuff below the palm at contact, clear of the visor.
+  const reach=new T.Group();
+  parts.Torso.add(reach);
+  const sleeve=parts.RightArm.children[0].material;
+  const skin=parts.RightArm.children.at(-1).material;
+  const bone=new T.SphereGeometry(1,14,10);
+  const segment=mat=>{const m=new T.Mesh(bone,mat);reach.add(m);return m;};
+  const upper=segment(sleeve),forearm=segment(sleeve),palm=segment(skin);
+  const elbow=new T.Vector3(),hand=new T.Vector3(),up=new T.Vector3(0,1,0),span=new T.Vector3();
+  function connect(mesh,from,to){
+    span.subVectors(to,from);
+    mesh.position.lerpVectors(from,to,.5);
+    mesh.scale.set(.111,span.length()/2+.066,.108);
+    mesh.quaternion.setFromUnitVectors(up,span.normalize());
+  }
   let step=0,amount=0;
-  function pose(dt,time,walking,seated,wave){
+  function pose(dt,time,walking,seated,wave,feeling,reduced){
     step+=walking?dt*10:0;
     amount=T.MathUtils.damp(amount,walking?1:0,18,dt);
-    const gait=Math.sin(step)*amount;
+    const gait=Math.sin(feeling?.pair?.kind===WALK?feeling.t*10:step)*amount;
+    reach.visible=false;
+    parts.LeftArm.visible=parts.RightArm.visible=true;
     avatar.position.y=seated?0:Math.abs(gait)*.049;
     shade.visible=!seated;
     parts.Head.rotation.y=Math.sin(time*1.2)*.043;
@@ -75,7 +107,84 @@ function courier(scene,model,color){
     parts.Lantern.position.z=seated?.31:.08+gait*.131;
     parts.Lantern.position.y=seated?.736:.575;
     parts.Lantern.rotation.x=-gait*.17;
+    const pair=feeling?.pair,beat=feeling?.t??0;
+    if(pair?.kind===BOW)feeling={i:1,t:beat-1};
+    if(pair?.kind===PHOTO&&beat>.85){
+      const choice=pair.poses[feeling.side];
+      feeling=choice?{i:choice===1?0:4,t:.8+.55*Math.sin(beat*1.25)}:null;
+    }
+    const t=feeling?.t??3,i=t>=0&&t<2?feeling.i:wave?0:-1;
+    const phase=reduced?.58:Math.min(1,Math.max(0,t));
+    const power=i<0?0:reduced||wave?1:Math.min(1,t*5,(2-t)*4);
+    const pulse=reduced?0:Math.sin((wave||t)*13);
+    parts.Head.rotation.x=parts.Torso.rotation.z=0;
+    parts.RightArm.rotation.z=.37;
+    parts.Lantern.visible=i<2;
+    badge.visible=i>=0;
+    if(i>=0){
+      badge.material.map=badges[i];badge.material.opacity=power;
+      badge.position.set(0,2.2+(reduced?0:.06*Math.sin(t*5)),0);
+      badge.scale.setScalar(.47);
+      if(i===0)parts.LeftArm.rotation.z=-.37-power*(1.95+.34*pulse);
+      if(i===1){
+        parts.Torso.rotation.x+=power*.64;parts.Head.rotation.x=.22*power;
+      }
+      if(i===3&&!seated){
+        const jump=Math.sin(phase*Math.PI);
+        avatar.position.y+=reduced?0:.61*jump;
+        parts.LeftShin.rotation.x=parts.RightShin.rotation.x=.69*jump;
+      }
+      if(i===5){
+        parts.Head.rotation.x=-power*(.22+.1*pulse);
+        parts.Torso.rotation.z=.12*pulse*power;
+      }
+      for(const s of [-1,1]){
+        const arm=parts[s>0?'RightArm':'LeftArm'];
+        if(i===2||i===4){
+          arm.rotation.x=-power*(i===2?1.35:1.58);
+          arm.rotation.z=s*(.37-power*(i===2?.53+.3*pulse:.81));
+        }else if(i===3||i===6)arm.rotation.z=s*(.37+power*(1.88+.26*pulse));
+        else if(i===5)arm.rotation.x=-.98*power;
+      }
+    }
+    if(pair?.kind===PHOTO&&beat>4)badge.visible=false;
+    if(pair?.kind===PHOTO&&i===0)parts.LeftArm.rotation.z=-2.05;
+    if(pair?.kind===FIVE){
+      const u=reduced?1:clamp(Math.min((beat-.86)/.73,(3.3-beat)/.72),0,1);
+      const meet=u*u*(3-2*u);
+      const side=(feeling.side?1:-1)*pair.order;
+      const arm=parts[side<0?'RightArm':'LeftArm'];
+      parts.Lantern.visible=false;
+      parts.Torso.rotation.x=0;
+      arm.visible=false;reach.visible=true;
+      elbow.set(-side*(.31+.14*meet),.22+.15*meet,.33*meet);
+      hand.set(-side*(.38+.09*meet),.061+.592*meet,.59*meet);
+      connect(upper,arm.position,elbow);connect(forearm,elbow,hand);
+      palm.position.copy(hand);palm.scale.set(.091,.122,.068);
+      parts.Head.rotation.x=-.08*meet;
+      if(meet>.99){
+        badge.visible=true;badge.material.opacity=1;badge.material.map=badges[6];
+        badge.position.set(0,2.12,0);badge.scale.setScalar(.35);
+      }
+    }
+    if(pair?.kind===DANCE&&beat>.85){
+      const phase=reduced?.75:(beat-.85)*5.4;
+      const sway=Math.sin(phase)*(feeling.side?1:-1);
+      parts.Torso.rotation.z=sway*.21;
+      parts.Head.rotation.z=-sway*.1;
+      parts.LeftArm.rotation.z=-1.52+sway*.95;
+      parts.RightArm.rotation.z=1.52+sway*.95;
+      parts.LeftLeg.rotation.x=-.65*Math.max(0,sway);
+      parts.RightLeg.rotation.x=.65*Math.min(0,sway);
+      parts.LeftShin.rotation.x=.83*Math.max(0,sway);
+      parts.RightShin.rotation.x=-.83*Math.min(0,sway);
+      parts.Lantern.visible=false;
+      avatar.position.y=.115*Math.abs(sway);
+    }else parts.Head.rotation.z=0;
+    for(const eye of eyes)eye.scale.y=i===5||i===1?.009:.036;
+    if(smile)smile.scale.setScalar(i===5?1.45:1);
     if(pin){
+      pin.visible=!badge.visible&&!pair;
       pin.position.y=2.07+.04*Math.sin(time*2);
       pin.rotation.y=time;
       pin.scale.setScalar(wave?1.65:1);
@@ -103,7 +212,7 @@ export async function makeScene(canvas) {
       item.material.clippingPlanes=[cutoff];
     }
   });
-  const u=lake.uniforms;
+  const u=lake.uniforms,effects=evening(scene);
   const {scene:model}=await new GLTFLoader().loadAsync('./courier.glb');
   const {actor,lamp,pose}=courier(scene,model);
   const guests=new Map();
@@ -116,6 +225,24 @@ export async function makeScene(canvas) {
   const goal=new T.Mesh(new T.RingGeometry(.33,.39,44),new T.MeshBasicMaterial({color:0xffdf91}));
   goal.rotation.x=-Math.PI/2;
   scene.add(goal);
+  const highlight=new T.Mesh(new T.RingGeometry(.59,.64,56),new T.MeshBasicMaterial({color:0xffe8a1,side:T.DoubleSide}));
+  highlight.rotation.x=-Math.PI/2;
+  scene.add(highlight);
+  function pick(x,y){
+    let best=Infinity,peer;
+    for(const guest of guests.values()){
+      if(!guest.peer||!guest.actor.visible)continue;
+      const p=guest.actor.position.clone();
+      const foot=p.clone().project(camera);
+      p.y+=1.94;p.project(camera);
+      if(Math.abs(p.z)>1)continue;
+      const dx=x-(1+p.x)*canvas.clientWidth/2;
+      const top=(1-p.y)*canvas.clientHeight/2,bottom=(1-foot.y)*canvas.clientHeight/2;
+      const dy=y-clamp(y,top,bottom),d=Math.hypot(dx,dy);
+      if(d<=Math.max(25,(bottom-top)*.29)&&d<best){best=d;peer=guest.peer;}
+    }
+    return peer;
+  }
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     renderer.setPixelRatio(Math.min(devicePixelRatio,1.7,Math.sqrt(2300000/(w*h))));
@@ -134,7 +261,8 @@ export async function makeScene(canvas) {
     return point(angle(hit.point),clamp(Math.hypot(hit.point.x,hit.point.z),29.8,34.22));
   }
   let time=0,flash=0,wave=0,age=3,lastMirror=-1,lit=0;
-  function ripple(site=2) {
+  function ripple(site=2,n) {
+    if(site===1)effects.note(n);
     const p=point(places[site].angle,26.2);
     u.ring.value.set(p.x,p.z);
     age=0;
@@ -153,7 +281,10 @@ export async function makeScene(canvas) {
     const seat=id=>-2.75+(seats.length<2?0:id===Math.min(...seats)?-.56:.56);
     actor.rotation.y=seated?Math.PI:face;
     actor.position.set(seated?seat(self):p.x,deck+(seated?.025:0),seated?30.88:p.z);
-    pose(dt,time,walking,seated,wave);
+    const now=view.party.now();
+    const mood=who=>who.pair?{i:-1,t:(now-who.pair.at)/1000,pair:who.pair,side:who.side}:who.feeling?{i:who.feeling.i,t:(now-who.feeling.at)/1000}:null;
+    pose(dt,time,walking,seated,wave,mood(view),reduced);
+    highlight.visible=false;
     pool.visible=!seated;
     pool.material.opacity=.4+flash*.45;
     for(const [id,guest] of guests)if(!peers.has(id)){
@@ -165,7 +296,7 @@ export async function makeScene(canvas) {
       const guest=guests.get(id),root=guest.actor;
       let x=peer.seated?seat(id):peer.x,z=peer.seated?30.88:peer.z;
       // Two walkers can pick exactly the same map pin. Leave space for both coats.
-      if(!peer.seated&&!seated&&Math.hypot(x-p.x,z-p.z)<1){
+      if(!peer.pair&&!peer.seated&&!seated&&Math.hypot(x-p.x,z-p.z)<1){
         const dx=x-p.x,dz=z-p.z,len=Math.hypot(dx,dz);
         const side=id<self?-1:1;
         x=p.x+(len>.05?dx/len:side*p.z/32);
@@ -174,21 +305,30 @@ export async function makeScene(canvas) {
       const dir=peer.seated?Math.PI:peer.face;
       const pos=root.position;
       const snap=guest.peer!==peer||guest.sitting!==peer.seated||Math.hypot(x-pos.x,z-pos.z)>4;
-      const mix=snap||reduced?1:1-Math.exp(-14*dt);
+      const mix=snap||reduced||peer.pair?1:1-Math.exp(-14*dt);
       guest.peer=peer;guest.sitting=peer.seated;
       pos.set(pos.x+(x-pos.x)*mix,deck+(peer.seated?.025:0),pos.z+(z-pos.z)*mix);
       root.rotation.y+=delta(root.rotation.y,dir)*mix;
       const dx=pos.x-actor.position.x,dz=pos.z-actor.position.z;
       const depth=dx*Math.sin(yaw)+dz*Math.cos(yaw);
-      root.visible=depth<0||depth>zoom+1||Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))>.55;
-      if(root.visible)guest.pose(dt,time,peer.walking,peer.seated,Math.max(0,(peer.waveUntil-performance.now())/1000));
+      root.visible=!!peer.pair||depth<0||depth>zoom+1||Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))>.55;
+      if(view.pair?.kind===PHOTO&&peer!==view.partner)root.visible=false;
+      if(peer===view.selected){
+        highlight.visible=true;highlight.position.set(pos.x,deck+.023,pos.z);
+      }
+      if(root.visible)guest.pose(dt,time,peer.walking,peer.seated,Math.max(0,(peer.waveUntil-performance.now())/1000),
+        dx*dx+dz*dz<225?mood(peer):null,reduced);
     }
+    effects.update(view,dt,time,now,actor,guests);
+    const shared=view.light?.ticks||0;
+    u.shared.value=shared/6;
+    u.people.value=(view.light?.count||0)/8;
     lamp.material.opacity=.43+s.ticks*.065+flash*.35;
     markers.forEach(({light,halo,n})=>{
-      const on=s.lit||s.ticks>=n;
+      const on=s.lit||s.ticks>=n||shared>=n;
       light.material.color.setHex(on?0xffe387:0x795249);
       halo.visible=on;
-      halo.material.opacity=.8+flash*.4;
+      halo.material.opacity=.73+flash*.4+u.people.value*.46;
     });
     ducks.forEach(({root,head,wake},i)=>{
       const near=i<4, j=near?i:i-4;
@@ -202,25 +342,42 @@ export async function makeScene(canvas) {
     });
     goal.visible=!!dest;
     if(dest)goal.position.set(dest.x,deck+.015,dest.z);
-    if(mode==='reflection') {
+    if(mode==='leaves'){
+      const a=places[1].angle;
+      camera.position.set(Math.sin(a)*36,6.1,Math.cos(a)*36);
+      target.set(Math.sin(a)*27.4,.4,Math.cos(a)*27.4);
+      camera.near=.18;
+    }else if(mode==='reflection') {
       camera.position.set(1,8,19);
       target.set(23,-4,-21);
       camera.near=.2;
+    }else if(view.pair&&view.pair.kind!==WALK){
+      const a=view.pair.kind===SIT?0:view.pair.center;
+      const center=view.pair.kind===SIT?{x:-2.75,z:30.88}:point(a,32.65);
+      const dist=camera.aspect<.82?5.35:view.pair.kind===PHOTO?3.65:4.05;
+      camera.position.set(center.x+Math.sin(a)*dist,deck+1.94,center.z+Math.cos(a)*dist);
+      target.set(center.x,deck+1.08,center.z);
+      camera.near=.18;
     }else{
       const dist=zoom*(seated?1.14:1);
       const cx=actor.position.x, cz=actor.position.z;
-      const height=seated?1.09:1.48;
+      const height=seated?1.09:view.selected&&camera.aspect<.82&&!reduced?.78:1.48;
       const rise=dist*Math.tan(pitch);
       camera.position.set(cx+Math.sin(yaw)*dist,deck+height+rise,cz+Math.cos(yaw)*dist);
       target.set(cx,deck+height,cz);
       camera.near=.18;
     }
+    if(mode==='leaves'){
+      // Look beyond the canopy at the three instrument ripples.
+      camera.fov=51;
+    }else camera.fov=camera.aspect<.82?66:57;
     camera.updateProjectionMatrix();
     camera.lookAt(target);
     camera.updateMatrixWorld();
     camera.getWorldDirection(forward);
     cutoff.setFromNormalAndCoplanarPoint(forward,camera.position);
-    if(mode!=='reflection')cutoff.constant-=camera.position.distanceTo(target)-1.28;
+    if(mode==='leaves')cutoff.constant-=4;
+    if(mode!=='reflection'&&mode!=='leaves')cutoff.constant-=camera.position.distanceTo(target)-(view.pair?.kind===PHOTO?.45:1.28);
     lit=s.lit?Math.min(1,lit+(reduced?1:dt*1.25)):0;
     u.lit.value=lit;
     u.time.value=time;
@@ -233,5 +390,17 @@ export async function makeScene(canvas) {
     }
     renderer.render(scene,camera);
   }
-  return {draw,floor,ripple,greet(){wave=2;},wind(){flash=1;lastMirror=-1;},touch(i){u.selected.value=(i+.5)/6;u.pulse.value=1;}};
+  function capture(view,s,receive){
+    // toBlob snapshots the drawing buffer before restoring the interactive viewport.
+    try{
+      renderer.setPixelRatio(1);
+      const landscape=view.pair?.kind===PHOTO||camera.aspect>=1;
+      const w=landscape?1920:1080,h=landscape?1080:1920;
+      renderer.setSize(w,h,false);camera.aspect=w/h;lake.resize(w,h);
+      view.changed=true;draw(0,view,s);
+      canvas.toBlob(receive,'image/png');
+    }catch{receive(null);}
+    finally{resize();view.changed=true;lastMirror=-1;}
+  }
+  return {capture,draw,floor,pick,ripple,greet(){wave=2;},wind(){flash=1;lastMirror=-1;},touch(i){u.selected.value=(i+.5)/6;u.pulse.value=1;}};
 }

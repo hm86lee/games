@@ -1,0 +1,124 @@
+const {test,expect}=require('@playwright/test');
+const {mkdirSync}=require('node:fs');
+const path='games/gwanggyo-lake/index.html';
+test.use({launchOptions:{args:['--enable-unsafe-swiftshader']}});
+// Only replace the transport. Both browsers run the release bundle and the real
+// LakeRoom handles each frame with fresh, structured-cloned attachments.
+async function lake(browser,baseURL){
+  const {LakeRoom}=await import('../../workers/lake/worker.mjs');
+  globalThis.WebSocketRequestResponsePair=class {};
+  const sockets=new Set(),errors=[];
+  const room=new LakeRoom({getWebSockets:()=>[...sockets],acceptWebSocket:s=>sockets.add(s),setWebSocketAutoResponse(){}});
+  mkdirSync('.harness',{recursive:true});
+  async function visit(mobile){
+    const context=await browser.newContext({baseURL,serviceWorkers:'block',isMobile:mobile,hasTouch:mobile,
+      deviceScaleFactor:process.env.CI?.5:1,viewport:mobile?{width:320,height:568}:{width:960,height:620}});
+    const page=await context.newPage(),events=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.routeWebSocket('wss://lake.tiny-playground-kr.workers.dev/v1/*',route=>{
+      const socket={readyState:1,serializeAttachment(s){this.s=structuredClone(s);},deserializeAttachment(){return structuredClone(this.s);},
+        send(data){events.push(JSON.parse(data));route.send(data);},close(code){route.close({code});}};
+      route.onMessage(data=>data==='ping'?route.send('pong'):room.webSocketMessage(socket,data));
+      route.onClose(()=>{socket.readyState=3;room.depart(socket);sockets.delete(socket);});
+      room.enter(socket);
+    });
+    await page.goto(path);
+    await page.locator('#friends').click({timeout:30000});
+    await page.locator('#rooms button').first().click();
+    await expect(page.locator('#friends')).toHaveAttribute('data-phase','live');
+    return Object.assign(page,{events});
+  }
+  const a=await visit(false),b=await visit(true);
+  await expect(a.locator('#near')).toBeVisible();
+  return {a,b,errors};
+}
+const shot=(page,name)=>page.screenshot({path:'.harness/lake-'+name+'.png'});
+test.afterEach(async({browser})=>{
+  for(const context of browser.contexts())await context.close();
+  delete globalThis.WebSocketRequestResponsePair;
+});
+test('two raincoats select by touch and F, exchange greetings and hide expressions',async({browser,baseURL})=>{
+  test.setTimeout(150000);
+  const {a,b,errors}=await lake(browser,baseURL);
+  await shot(b,'before');
+  await b.touchscreen.tap(50,320);
+  await expect(b.locator('#social')).toBeVisible();
+  await shot(b,'select');
+  await b.locator('#expressions button').nth(4).tap();
+  await expect(a.locator('#reply')).toBeVisible();
+  await shot(a,'heart');
+  await a.locator('#reply').click();
+  await expect(b.locator('#reply')).toBeVisible();
+  await a.keyboard.press('f');
+  await expect(a.locator('#expressions button')).toHaveCount(7);
+  await a.locator('#hideFriend').click();
+  await expect(a.locator('#range')).toContainText('숨김');
+  await b.locator('#near').tap();
+  await b.locator('#expressions button').nth(1).tap();
+  await expect.poll(()=>b.events.some(e=>e.type==='unavailable')).toBe(true);
+  await b.tap('#friends');await b.tap('#leave');
+  await expect(a.locator('#social')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+async function invite(a,b,i){
+  await a.keyboard.press('f');
+  await a.locator('#more').click();
+  await a.locator('#choices button').nth(i).click();
+  await expect(b.locator('#accept')).toBeVisible();
+  await b.tap('#accept');
+  await expect(a.locator('#endPair')).toBeVisible();
+  const pair=p=>p.events.findLast(e=>e.type==='pair')?.pair;
+  await expect.poll(()=>pair(b)?.at).toBe(pair(a).at);
+  expect(pair(a).kind).toBe(i);
+  return pair(a);
+}
+test('two people high five, then agree on a walk and interrupt by keyboard',async({browser,baseURL})=>{
+  test.setTimeout(150000);
+  const {a,b,errors}=await lake(browser,baseURL);
+  const first=await invite(a,b,0);
+  await a.waitForTimeout(Math.max(0,first.at+1900-Date.now()));
+  await shot(a,'five');
+  await expect(b.locator('#invitation')).toBeHidden({timeout:8000});
+  await invite(a,b,5);
+  await b.tap('#suggest');
+  await expect(b.locator('#friendsMap circle')).toHaveAttribute('stroke','#ffdc86');
+  await b.locator('#routes button').nth(1).tap();
+  await expect(a.locator('#proposal')).toContainText('초등학교');
+  await a.locator('#accept').click();
+  await expect(b.locator('#proposal')).toHaveText('광교호수초등학교 앞');
+  await a.waitForTimeout(1300);
+  await shot(a,'walking');
+  await a.keyboard.press('ArrowLeft');
+  await expect(b.locator('#endPair')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('share the six lights, pose and keep a local full HD photograph together',async({browser,baseURL})=>{
+  test.setTimeout(120000);
+  const {a,b,errors}=await lake(browser,baseURL);
+  for(const p of [a,b]){
+    await p.keyboard.press('l');
+    for(let n=0;n<3;n++)await p.keyboard.press('ArrowRight');
+    await expect(p.locator('#shared')).toContainText(p===a?'3 / 6':'6 / 6',{timeout:10000});
+    await p.keyboard.press('Escape');
+  }
+  await expect(a.locator('#ticks')).toHaveText('3 / 6');
+  await shot(a,'lights');
+  await invite(a,b,4);
+  await b.tap('#pose2');
+  await a.locator('#pose1').click();
+  await expect(a.locator('#pose1')).toHaveAttribute('aria-pressed','true');
+  await expect(b.locator('#pose2')).toHaveAttribute('aria-pressed','true');
+  await expect(a.locator('#proposal')).toContainText('찰칵',{timeout:10000});
+  await shot(b,'countdown');
+  for(const p of [a,b]){
+    await expect(p.locator('#download')).toBeVisible({timeout:18000});
+    const [file]=await Promise.all([p.waitForEvent('download'),p.locator('#download').click()]);
+    const name='.harness/lake-portrait-'+(p===a?'a':'b')+'.png';
+    await file.saveAs(name);
+    const bytes=require('node:fs').readFileSync(name);
+    expect([bytes.readUInt32BE(16),bytes.readUInt32BE(20)]).toEqual([1920,1080]);
+  }
+  expect(errors).toEqual([]);
+});

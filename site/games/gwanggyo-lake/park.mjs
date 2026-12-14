@@ -292,7 +292,17 @@ export function park(scene) {
   }
   const mat=new T.MeshLambertMaterial();
   for(const [geo,parts] of batches){
-    const inst=new T.InstancedMesh(geo,mat,parts.length);
+    // Cull whole nearby tree crowns before the camera's clipping plane
+    // can leave disconnected triangles floating in the sunset.
+    const material=geo===crown||geo===pole?mat.clone():mat;
+    if(material!==mat)material.onBeforeCompile=shader=>{
+      shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`
+        #include <project_vertex>
+        if(instanceMatrix[3].y>1.82 && distance(instanceMatrix[3].xz,cameraPosition.xz)<5.4)
+          gl_Position=vec4(2.,2.,2.,1.);
+      `);
+    };
+    const inst=new T.InstancedMesh(geo,material,parts.length);
     parts.forEach(([matrix,c],i)=>{
       inst.setMatrixAt(i,matrix);
       inst.setColorAt(i,new T.Color(c));

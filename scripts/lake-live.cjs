@@ -4,6 +4,7 @@ const {createPreview}=require('./preview.cjs');
 const {once}=require('node:events');
 const {mkdirSync}=require('node:fs');
 const base='https://hm86lee.github.io/games/';
+const social=process.argv.includes('--social');
 const preview=process.argv.includes('--preview');
 
 (async()=>{
@@ -59,6 +60,12 @@ const preview=process.argv.includes('--preview');
     await count(b,3,2);await count(a,3,2);
     console.log('Two independent sessions joined room 3.');
     await shot(a,'together');await shot(b,'touch');
+    if(social){
+      await playTogether(a,b,shot,count,choose);
+      expect(errors).toEqual([]);
+      console.log('Social walk verified',preview?'with local release':'on Pages');
+      return;
+    }
     await b.page.tap('#hello');
     await expect.poll(()=>a.events.some(x=>x.type==='wave')).toBe(true);
     await expect(a.page.locator('#notice')).toContainText('손을 흔들어요');
@@ -95,3 +102,169 @@ const preview=process.argv.includes('--preview');
     server?.close();
   }
 })().catch(error=>{console.error(error);process.exitCode=1;});
+
+async function playTogether(a,b,shot,count,choose){
+  const desktop=a.page,mobile=b.page;
+  const last=(p,type)=>p.events.findLast(e=>e.type===type);
+  const input=async i=>{
+    await desktop.keyboard.press('f');
+    await desktop.click('#more');
+    await desktop.locator('#choices button').nth(i).click();
+    await expect(mobile.locator('#accept')).toBeVisible({timeout:10000});
+  };
+  const agree=async i=>{
+    await input(i);
+    await mobile.tap('#accept');
+    await expect(desktop.locator('#endPair')).toBeVisible({timeout:10000});
+    const pair=last(a,'pair').pair;
+    await expect.poll(()=>last(b,'pair')?.pair.at,{timeout:8000}).toBe(pair.at);
+    expect(pair.kind).toBe(i);
+    return pair;
+  };
+  const delay=ms=>desktop.waitForTimeout(ms);
+  const done=async()=>expect(desktop.locator('#invitation')).toBeHidden({timeout:15000});
+  await expect(mobile.locator('#near')).toBeVisible();
+  if(process.argv.includes('--capacity'))await capacity(a,b);
+  await mobile.touchscreen.tap(50,320);
+  await expect(mobile.locator('#social')).toBeVisible();
+  await shot(b,'live-menu');
+  await mobile.locator('#expressions button').nth(4).tap();
+  await expect(desktop.locator('#reply')).toBeVisible();
+  await delay(450);await shot(a,'live-heart');
+  await desktop.click('#reply');
+  await expect(mobile.locator('#reply')).toBeVisible();
+  await input(1);
+  await mobile.tap('#decline');await done();
+  expect(last(a,'retract').reason).toBe('decline');
+  await delay(4050);
+  await input(2);await desktop.click('#cancel');
+  await expect(mobile.locator('#invitation')).toBeHidden();
+  await delay(4050);
+  await input(0);await expect(mobile.locator('#invitation')).toBeHidden({timeout:20000});
+  await done();
+  console.log('Touch selection, heart, reply, decline, cancel and 15 s timeout passed.');
+  await agree(0);
+  await delay(1990);await shot(a,'live-five');await done();
+  await delay(500);
+  await agree(2);
+  await delay(1940);await shot(a,'live-dance');
+  await desktop.keyboard.press('ArrowLeft');
+  await expect(mobile.locator('#endPair')).toBeHidden();
+  await delay(2200);
+  await agree(3);await delay(1700);await shot(a,'live-sit');
+  await mobile.tap('#endPair');await done();
+  for(const {page} of [a,b]){
+    await page.keyboard.press('l');
+    for(let i=0;i<3;i++)await page.keyboard.press('ArrowRight');
+    await expect(page.locator('#shared')).toContainText(page===desktop?'3 / 6':'6 / 6');
+    await page.keyboard.press('Escape');
+  }
+  await delay(1600);await shot(a,'live-lights');
+  await agree(4);
+  await desktop.click('#pose1');await mobile.tap('#pose2');
+  await expect(mobile.locator('#proposal')).toContainText('찰칵',{timeout:12000});
+  await shot(b,'live-countdown');
+  for(const {page} of [a,b]){
+    const link=page.locator('#download');
+    await expect(link).toBeVisible({timeout:20000});
+    const [file]=await Promise.all([page.waitForEvent('download'),link.click()]);
+    const path='.harness/lake-live-'+(page===desktop?'desktop':'touch')+'.png';
+    await file.saveAs(path);
+    const png=require('node:fs').readFileSync(path);
+    expect([png.readUInt32BE(16),png.readUInt32BE(20)]).toEqual([1920,1080]);
+    await page.click('#discard');
+  }
+  console.log('Joint animations, bench, lights and two local full HD photos passed.');
+  await done();
+  await agree(5);
+  await mobile.tap('#suggest');
+  await expect(mobile.locator('#friendsMap circle')).toHaveAttribute('stroke','#ffdc86');
+  await mobile.locator('#routes button').nth(1).tap();
+  await desktop.click('#accept');
+  await expect(mobile.locator('#proposal')).toContainText('초등학교');
+  await delay(2500);await shot(a,'live-walk');
+  await expect(desktop.locator('#place')).toContainText('초등학교',{timeout:30000});
+  await delay(1500);await mobile.tap('#endPair');await done();
+  await desktop.click('#sound');
+  await mobile.tap('#action');await desktop.click('#action');
+  await mobile.locator('.keys button').nth(1).tap();
+  await expect.poll(()=>last(a,'note')?.value).toBe(1);
+  await desktop.locator('.keys button').first().click();
+  await expect.poll(()=>last(b,'note')?.value).toBe(0);
+  await shot(a,'live-music');
+  await desktop.keyboard.press('Escape');await mobile.tap('#close');
+  await agree(1);
+  await delay(1800);await shot(a,'live-bow');
+  await done();await delay(500);
+  await agree(5);
+  await b.context.setOffline(true);await count(a,3,1);await done();
+  await b.context.setOffline(false);await count(a,3,2);
+  await expect(mobile.locator('#endPair')).toBeHidden();
+  await choose(2);await count(a,3,1);await count(b,2,1);
+  const history=a.events.length;
+  await mobile.tap('#hello');await delay(900);
+  expect(a.events.slice(history).some(e=>e.type==='wave')).toBe(false);
+  await choose(3);await count(a,3,2);
+  console.log('Shared destination, duet notes, bow, interrupted pair, reconnect and room isolation passed.');
+}
+
+// Two rendered clients plus six short-lived sockets in a previously empty room.
+// Record traffic visible at the observing client, excluding the join burst.
+async function capacity(a,b){
+  const room=lastRoom(a);
+  const metrics=await a.page.evaluate(async url=>{
+    const guests=[];
+    const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+    async function join(){
+      return new Promise((resolve,reject)=>{
+        const ws=new WebSocket(url);
+        ws.onclose=e=>e.code===4001?resolve(null):reject(new Error('unexpected close '+e.code));
+        ws.onmessage=e=>{
+          const hello=JSON.parse(e.data);
+          if(hello.type!=='hello')return;
+          ws.send('["join",0]');
+          const x=125*(hello.id-1);
+          ws.send(JSON.stringify([x,Math.round(Math.sqrt(3200**2-x**2)),314,0]));
+          guests.push(ws);resolve(ws);
+        };
+      });
+    }
+    try{
+      for(let i=0;i<6;i++)if(!await join())throw new Error('Room is in use');
+      const full=await join()===null;
+      await wait(900);
+      const dt=[],received={count:0,bytes:0},sent={count:0,bytes:0};
+      let running=true,last=performance.now();
+      function frame(t){
+        if(!running)return;
+        if(t>last)dt.push(t-last);
+        last=t;requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+      guests[0].onmessage=e=>{received.count++;received.bytes+=e.data.length;};
+      const start=performance.now();
+      for(let n=0;n<18;n++){
+        for(const [i,ws] of guests.entries()){
+          const x=125*(i+2)+n*3;
+          const packet=JSON.stringify([x,Math.round(Math.sqrt(3200**2-x**2)),157,n===17?0:1]);
+          sent.count++;sent.bytes+=packet.length;ws.send(packet);
+        }
+        await wait(180);
+      }
+      await wait(450);running=false;
+      const elapsed=performance.now()-start;
+      dt.sort((a,b)=>a-b);
+      return {full,elapsed,frames:dt.length,fps:Math.round(dt.length*1000/elapsed),p95ms:dt[Math.floor(dt.length*.95)],sent,received};
+    }finally{for(const ws of guests)ws.close();}
+  },room);
+  console.log('8 connections',JSON.stringify(metrics));
+  expect(metrics.full).toBe(true);
+  expect(metrics.frames).toBeGreaterThan(0);
+  expect(metrics.received.count).toBe(90);
+  await expect(a.page.locator('#presence')).toHaveText('3번 호수 · 2명',{timeout:15000});
+  await expect(b.page.locator('#presence')).toHaveText('3번 호수 · 2명',{timeout:15000});
+}
+function lastRoom(client){
+  if(client.events.find(e=>e.type==='hello').peers.length)throw new Error('Use an empty room');
+  return 'wss://lake.tiny-playground-kr.workers.dev/v1/3';
+}

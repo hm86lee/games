@@ -178,5 +178,55 @@
     "scope": ["site/games/gwanggyo-lake/", "site/index.html", "workers/lake/", "scripts/browser/", "scripts/gwanggyo-lake.test.cjs", "scripts/lake-live.cjs", "docs/gwanggyo-lake.md"],
     "acceptance": ["계정 없이 선택한 방에서 입장, 이동, 앉기, 손 흔들기와 퇴장 동기화", "다른 방 분리와 연결 복구, 오프라인 혼자 걷기, 기존 저장 유지", "320px 터치와 키보드 및 실제 Cloudflare 서버에서 독립 세션 검증"],
     "evidence": "docs/gwanggyo-lake.md#함께-걷기"
+  },
+  {
+    "id": "GL-105",
+    "title": "광교호수공원 · 비옷 친구 선택",
+    "state": "done",
+    "kind": "code",
+    "dependsOn": ["GL-104"],
+    "scope": ["site/games/gwanggyo-lake/", "workers/lake/", "scripts/", "docs/gwanggyo-lake.md", "docs/gwanggyo-social.md"],
+    "acceptance": ["터치와 F로 상대 선택, 발밑 표시와 회전, 거리·퇴장 갱신", "키보드와 320px 터치에서 기존 혼자 걷기 유지"],
+    "evidence": "docs/gwanggyo-social.md"
+  },
+  {
+    "id": "GL-106",
+    "title": "광교호수공원 · 일곱 가지 인사",
+    "state": "done",
+    "kind": "code",
+    "dependsOn": ["GL-105"],
+    "scope": ["site/games/gwanggyo-lake/", "workers/lake/", "scripts/", "docs/gwanggyo-lake.md", "docs/gwanggyo-social.md"],
+    "acceptance": ["관절과 표정, 수신·화답, 숨김과 연속 입력 제한", "키보드와 320px 터치에서 기존 혼자 걷기 유지"],
+    "evidence": "docs/gwanggyo-social.md"
+  },
+  {
+    "id": "GL-107",
+    "title": "광교호수공원 · 서로 동의한 동작",
+    "state": "done",
+    "kind": "code",
+    "dependsOn": ["GL-106"],
+    "scope": ["site/games/gwanggyo-lake/", "workers/lake/", "scripts/", "docs/gwanggyo-lake.md", "docs/gwanggyo-social.md"],
+    "acceptance": ["수락·거절·취소·만료와 동시 요청 분리, 접속 키 재사용 방지, 동기화와 중단", "키보드와 320px 터치에서 기존 혼자 걷기 유지"],
+    "evidence": "docs/gwanggyo-social.md"
+  },
+  {
+    "id": "GL-108",
+    "title": "광교호수공원 · 동반 산책",
+    "state": "done",
+    "kind": "code",
+    "dependsOn": ["GL-107"],
+    "scope": ["site/games/gwanggyo-lake/", "workers/lake/", "scripts/", "docs/gwanggyo-lake.md", "docs/gwanggyo-social.md"],
+    "acceptance": ["지도 제안에 쌍방 동의, 간격·벤치 회피·동반자 표시·종료", "키보드와 320px 터치에서 기존 혼자 걷기 유지"],
+    "evidence": "docs/gwanggyo-social.md"
+  },
+  {
+    "id": "GL-109",
+    "title": "광교호수공원 · 공동 풍경과 기념사진",
+    "state": "done",
+    "kind": "code",
+    "dependsOn": ["GL-108"],
+    "scope": ["site/games/gwanggyo-lake/", "workers/lake/", "scripts/", "docs/gwanggyo-lake.md", "docs/gwanggyo-social.md"],
+    "acceptance": ["빛길·건반·반딧불이·사진을 두 세션으로 확인, 8명 측정과 검증·공개 배포", "키보드와 320px 터치에서 기존 혼자 걷기 유지"],
+    "evidence": "docs/gwanggyo-social.md"
   }
 ]

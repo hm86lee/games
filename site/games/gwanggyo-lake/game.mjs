@@ -1,3 +1,6 @@
+import {partners} from './partners.mjs';
+import {WALK} from './duet.mjs';
+import {socialUI} from './social.mjs';
 import {makeScene} from './scene.mjs';
 import {soundscape} from './sound.mjs';
 import {together,coats} from './together.mjs';
@@ -70,6 +73,7 @@ function close(){
 }
 function open(id,title){
   if(panel.open)return;
+  if(view.pair&&id!=='together'&&id!=='options'&&!(id==='atlas'&&view.pair.kind===WALK))duo.stop(true);
   returnTo=document.activeElement;
   halt();notice('');
   view.mode=id;view.changed=true;
@@ -96,7 +100,8 @@ places.forEach((place,i)=>{
   button.innerHTML='<b>'+(i+1)+'</b>'+place.name+'<small></small>';
   button.onclick=()=>{
     close();
-    walkTo(point(place.angle),i);
+    if(duo.propose(i))return;
+    duo.stop(true);walkTo(point(place.angle),i);
   };
   $('routes').append(button);
   const x=160+Math.sin(place.angle)*121,y=132+Math.cos(place.angle)*99;
@@ -111,8 +116,9 @@ function map(){
   Array.from($('routes').children).forEach((b,i)=>{
     const current=nearby(view.p)===i;
     b.setAttribute('aria-current',current);
-    b.querySelector('small').textContent=current?'여기':'걸어가기';
+    b.querySelector('small').textContent=view.partner?'제안':current?'여기':'걸어가기';
   });
+  $('mapHint').textContent=view.partner?'금색 테두리가 동반자예요. 수락하면 함께 출발해요.':'장소를 고르면 가까운 길로 걸어가요.';
   open('atlas','산책 지도');
 }
 $('map').onclick=map;
@@ -123,8 +129,8 @@ function companionsOnMap(){
     const a=guest.seated?-.088:angle(guest);
     dot.setAttribute('cx',160+Math.sin(a)*80);
     dot.setAttribute('cy',132+Math.cos(a)*61);
-    dot.setAttribute('r',7);
-    dot.setAttribute('stroke','#15253b');
+    dot.setAttribute('r',guest===view.partner?9:7);
+    dot.setAttribute('stroke',guest===view.partner?'#ffdc86':'#15253b');
     dot.setAttribute('stroke-width',2);
     dot.setAttribute('fill',coats[guest.id-1]);
     dots.push(dot);
@@ -133,6 +139,7 @@ function companionsOnMap(){
 }
 let lastStatus='';
 function company({phase,room,self,peers}){
+  social.refresh();
   if(view.mode==='atlas')companionsOnMap();
   if(!view.seated&&$('action').dataset.seated==='true')hud();
   const count=self?peers.size+1:0;
@@ -150,7 +157,29 @@ function company({phase,room,self,peers}){
   $('leave').hidden=!room;
   Array.from($('rooms').children).forEach((b,i)=>b.setAttribute('aria-current',room===i+1));
 }
-view.party=together(view,company,notice);
+let windTimer,turns=0;
+view.party=together(view,company,notice,msg=>{
+  social.event(msg);
+  if(msg.type==='clear'){
+    clearTimeout(windTimer);windTimer=null;turns=0;view.light=null;
+    $('shared').hidden=true;
+  }
+  if(msg.type==='lights'){
+    const complete=msg.complete&&msg.complete!==view.light?.complete;
+    view.light=msg;
+    $('shared').hidden=false;
+    $('shared').textContent='함께 만든 빛길 · '+msg.ticks+' / 6 · '+msg.count+'명'+
+      (msg.ticks===5&&msg.count===1?' · 친구의 빛을 기다려요':'');
+    if(complete&&view.party.now()-msg.complete<2000){
+      scene.wind();scene.ripple(0);
+      [523,784,1047,1319].forEach((hz,i)=>sound.tone(hz,1.5,.19*i));
+      notice('함께 밝힌 빛길에 별이 내렸어요!');
+    }
+  }
+  if(msg.type==='note')note(msg.value,true);
+});
+const duo=partners(view,halt,notice,sound,close,()=>scene.capture(view,save,remember));
+const social=socialUI(view,halt,notice,sound,duo);
 $('friends').onclick=()=>open('together','함께 걷기');
 Array.from($('rooms').children).forEach((b,i)=>b.onclick=()=>{
   close();
@@ -162,7 +191,7 @@ $('leave').onclick=()=>{
   close();view.party.stop();notice('혼자 산책을 이어가요.');canvas.focus();
 };
 function greet(){
-  if(!view.party.wave())return;
+  if(view.pair||!view.party.wave())return;
   scene.greet();
   notice('손을 흔들었어요!',1800);
 }
@@ -203,6 +232,13 @@ function lantern(){
 }
 $('lamp').onclick=lantern;
 function turn(){
+  if(view.party.sid){
+    turns=Math.min(6,turns+1);
+    windTimer??=setTimeout(()=>{
+      view.party.send('wind',turns);
+      windTimer=null;turns=0;
+    },250);
+  }
   save=wind(save);
   gauge();store();scene.wind();
   sound.tone(310+save.ticks*46,.24);
@@ -231,9 +267,10 @@ function highlight(el){
   el.timer=setTimeout(()=>el.classList.remove('play'),480);
 }
 const keys=document.querySelector('.keys');
-function note(i){
+function note(i,remote=false){
+  if(!remote)view.party.send('note',i);
   sound.tone([523.25,659.25,783.99][i],1.45);
-  highlight(keys.children[i]);scene.ripple(1);
+  highlight(keys.children[i]);scene.ripple(1,i);
 }
 ['도','미','솔'].forEach((n,i)=>{
   const b=document.createElement('button');b.textContent=n;b.onclick=()=>note(i);
@@ -268,6 +305,7 @@ function sweep(e){
 $('ripples').onpointerdown=e=>{e.currentTarget.setPointerCapture(e.pointerId);sweep(e);};
 $('ripples').onpointermove=e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))sweep(e);};
 function act(){
+  if(duo.stop(true))return;
   if(view.dest){halt();return;}
   if(view.seated){stand();return;}
   const site=nearby(view.p);
@@ -289,19 +327,28 @@ function act(){
 }
 $('action').onclick=act;
 function stand(){view.seated=false;view.changed=true;hud();canvas.focus();}
-$('photo').onclick=()=>{
-  try{
-    view.changed=true;scene.draw(0,view,save);
-    canvas.toBlob(blob=>{
-      if(!blob){notice('사진을 만들지 못했어요. 다시 눌러 주세요.');return;}
-      const a=document.createElement('a');
-      a.download='광교호수공원-'+Date.now()+'.png';
-      a.href=URL.createObjectURL(blob);a.click();
-      setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-      notice('노을 사진을 만들었어요.');
-    },'image/png');
-  }catch{notice('사진을 만들지 못했어요.');}
-};
+function discard(){
+  const link=$('download');
+  if(link.hasAttribute('href'))URL.revokeObjectURL(link.href);
+  link.removeAttribute('href');$('keepsake').hidden=true;
+}
+$('discard').onclick=discard;
+function remember(blob){
+  if(!blob){notice('사진을 만들지 못했어요.');return;}
+  discard();
+  const link=$('download');
+  link.download='광교호수공원-'+Date.now()+'.png';
+  link.href=URL.createObjectURL(blob);
+  $('keepsake').hidden=false;
+}
+$('photo').onclick=()=>scene.capture(view,save,blob=>{
+  if(!blob){notice('사진을 만들지 못했어요.');return;}
+  const a=document.createElement('a');
+  a.download='광교호수공원-'+Date.now()+'.png';
+  a.href=URL.createObjectURL(blob);a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  notice('노을 사진을 만들었어요.');
+});
 
 const arrows=['arrowright','arrowleft','arrowup','arrowdown'];
 window.addEventListener('keydown',e=>{
@@ -313,17 +360,19 @@ window.addEventListener('keydown',e=>{
     return;
   }
   if(!scene)return;
-  if(k==='escape'){if(view.seated)stand();else halt();return;}
+  if(k==='escape'){if(view.selected)social.dismiss();else if(!duo.stop()){if(view.seated)stand();else halt();}return;}
   if(k==='enter'&&e.target.closest('button,a'))return;
   if([...arrows,'w','a','s','d','q','e'].includes(k)){
     e.preventDefault();
     if(!['q','e'].includes(k)){
+      duo.stop(true);social.dismiss();
       if(view.dest){view.dest=null;hud();}
       if(view.seated)stand();
     }
     autoTurn=false;
     held.add(k);notice('');
   }else if(!e.repeat){
+    if(k==='f')social.cycle();
     if(k==='m')map();
     if(k==='l')lantern();
     if(k==='p')$('friends').click();
@@ -353,9 +402,13 @@ canvas.onpointermove=e=>{
 };
 canvas.onpointercancel=()=>{drag=null;};
 canvas.onpointerup=e=>{
-  if(drag&&e.isPrimary&&!drag.moved&&!view.seated){
+  if(drag&&e.isPrimary&&!drag.moved){
+    const peer=scene.pick(e.clientX,e.clientY);
+    if(peer?.social){social.select(peer);return;}
+    social.dismiss();
+    if(view.seated&&!view.pair){drag=null;return;}
     const end=scene.floor(e.clientX,e.clientY);
-    if(end)walkTo(end);
+    if(end){duo.stop(true);walkTo(end);}
     else notice('나무 데크를 누르거나 지도에서 장소를 골라요.');
   }
   drag=null;
@@ -363,6 +416,11 @@ canvas.onpointerup=e=>{
 canvas.onwheel=e=>{view.zoom=clamp(view.zoom+e.deltaY*.004,3.1,6.45);view.changed=true;};
 function down(...names){return Number(names.some(k=>held.has(k)));}
 function update(dt){
+  if(view.pair){
+    if(nearby(view.p)!==lastPlace)hud();
+    if(view.mode==='atlas'&&view.walking)companionsOnMap();
+    return;
+  }
   if(panel.open||document.hidden)return;
   const rotate=down('q')-down('e');
   if(rotate){view.yaw+=rotate*dt*1.96;view.changed=true;}
@@ -406,7 +464,7 @@ let stamp;
 function frame(now){
   const dt=clamp((now-(stamp??now))/1000,0,.08);
   stamp=now;
-  update(dt);view.party.publish(now);scene.draw(dt,view,save);view.changed=false;
+  social.tick(dt);update(dt);view.party.publish(now);scene.draw(dt,view,save);view.changed=false;
   requestAnimationFrame(frame);
 }
 function error(e){
