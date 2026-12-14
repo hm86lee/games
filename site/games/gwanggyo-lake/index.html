@@ -13,7 +13,7 @@
 <body>
   <canvas id="world" tabindex="0" aria-label="광교호수공원 산책길. 바닥을 누르거나 방향키로 걷고 드래그 또는 Q와 E로 둘러보세요."></canvas>
   <div id="nametags" aria-label="산책자 닉네임"></div>
-  <div id="loading"><span class="sun"></span><h1>광교호수공원</h1><p>호수에 노을이 내려앉고 있어요</p>
+  <div id="loading"><span class="sun"></span><h1>광교호수공원</h1><p>호숫가에서 만나요</p>
     <div hidden><button onclick="location.reload()">다시 열기</button> <a href="../../index.html">놀이터로</a></div>
   </div>
   <main hidden>
@@ -32,6 +32,7 @@
       <button id="friends" class="glass" data-icon="group" aria-haspopup="dialog" title="산책방 바꾸기 (P)"><span id="presence" aria-live="polite"></span></button>
       <button id="hello" class="glass" data-icon="hand" hidden title="손 흔들기 (H)">손 흔들기</button>
     </div>
+    <button id="watch" class="glass" aria-pressed="false" title="동물 관찰 (N)" hidden></button>
     <button id="near" class="glass" hidden title="친구 선택 (F)"></button>
     <footer>
       <div id="keepsake" class="glass" hidden><a id="download">기념사진 저장</a><button id="discard" data-icon="close" aria-label="기념사진 닫기"></button></div>
@@ -46,7 +47,7 @@
       <div id="notice" class="glass" role="status" hidden></div>
       <button id="visit" class="glass" data-icon="home" hidden title="솜이네 놀러가기 (V)" aria-keyshortcuts="V">솜이네 놀러가기</button>
       <div id="outings" class="glass" hidden aria-label="공원 놀이">
-        <button id="findBun">숨바꼭질</button><button id="bubbles">왕비눗방울</button>
+        <button id="findBun">숨바꼭질</button><button id="bubbles">왕비눗방울</button><button id="toYard" title="운동장으로 (V)">운동장으로</button>
         <button id="sail">무지개 보트</button><button id="picnic">도시락</button>
       </div>
       <button id="packLunch" class="glass" hidden>도시락 꾸미기</button>
@@ -56,6 +57,8 @@
         <button id="playNext" class="gold" hidden></button>
         <button id="playOther" hidden></button>
         <button id="playEnd" hidden></button>
+        <button id="yardView" hidden>전체 보기</button>
+        <button id="fromYard" class="gold" data-icon="back" hidden>학교 앞으로</button>
         <button id="backToLake" class="gold" data-icon="back" hidden title="수변길로 돌아가기 (Esc)">수변길로 돌아가기</button>
         <button id="zoom" hidden title="시점 바꾸기 (Z)"></button>
         <button id="lamp" class="gold" data-icon="lamp"><span>랜턴<span id="ticks"></span></span></button>
@@ -75,12 +78,21 @@
   <dialog id="welcome" aria-labelledby="welcomeTitle">
     <div class="bar">
       <div>
-        <span class="lakeMark" data-icon="wave">노을 산책</span>
+        <span class="lakeMark" data-icon="wave" id="timeLabel">호수 산책</span>
         <h2 id="welcomeTitle">광교호수공원</h2>
       </div>
       <a href="../../index.html" data-icon="home" aria-label="작은 놀이터로" title="작은 놀이터로"></a>
     </div>
     <form id="naming" autocomplete="off">
+      <div id="wardrobe" hidden>
+        <label>헤어스타일<select id="hair"></select></label>
+        <label>얼굴<select id="face"></select></label>
+        <label>옷<select id="outfit"></select></label>
+        <label>액세서리<select id="hat"></select></label>
+        <button type="button" id="doneStyle" class="gold">이 모습으로 산책하기</button>
+      </div>
+      <div id="identityForm">
+      <button type="button" id="customize" data-icon="dress">캐릭터 꾸미기</button>
       <label for="nickname">내 닉네임</label>
       <div class="nameField">
         <input id="nickname" type="text" maxlength="8" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="nickHint nickError" placeholder="예) 노을토끼" autofocus>
@@ -97,6 +109,7 @@
       </label>
       <label class="entryQuiet"><input id="startQuiet" type="checkbox">친구의 놀이 요청 받지 않기</label>
       <button id="startWalk" class="gold" data-icon="group" type="submit">함께 걷기</button>
+      </div>
     </form>
     <div id="connecting" hidden>
       <p id="joinStatus" role="status" tabindex="-1"></p>
@@ -155,16 +168,20 @@
       <div id="parkHelp">
         <h3>산책하는 법</h3>
         <p>바닥을 누르면 그곳까지 걸어요. 화면을 끌어 둘러보고 휠로 거리를 조절해요. 지도에서 가고 싶은 곳을 골라도 돼요.</p>
-        <p>힐스테이트 광교 수변길에서 ‘솜이네 놀러가기’를 누르거나 V 키를 눌러요. 산책방은 집에서 나오면 다시 연결돼요.</p>
+        <p>힐스테이트 광교 수변길에서 ‘솜이네 놀러가기’를 누르거나 V 키를 눌러요. 학교 앞에서는 ‘운동장으로’ 또는 V 키로 들어가요. 같은 호수 번호의 친구와 만날 수 있어요.</p>
         <p>방향키 또는 WASD로 걷기 · Q/E로 회전<br>M 지도 · L 랜턴 · Enter 행동 · Esc 취소</p>
-        <p>P 산책방 바꾸기 · H 손 흔들기 · F 친구 선택</p>
+        <p>P 산책방 바꾸기 · H 손 흔들기 · F 친구 선택<br>N 동물 관찰 · Esc 산책으로 돌아오기</p>
         <h3>혼자서도 둘이서도</h3>
         <p>전망 데크에선 숨바꼭질과 보트, 도시락을 즐겨요. 학교 앞에선 비눗방울을 불어요. 같은 장소에 있는 친구를 누르고 ‘함께 놀기’를 고르면 둘이 할 수 있어요.</p>
         <p>숨바꼭질은 좌우 키로 고르고 Enter로 찾아요. 비눗방울은 Space를 눌렀다 떼고 방향키로 골라 Enter로 터뜨려요. 보트는 좌우 키로 운전하고 Space로 분수를 켜요.</p>
       </div>
+      <div id="yardHelp" hidden>
+        <h3>광교호수초등학교 운동장</h3>
+        <p>잔디나 트랙을 누르거나 방향키와 WASD로 달려요. H로 손을 흔들고 F로 친구에게 인사해요. Esc로 학교 앞에 돌아가요.</p>
+      </div>
       <div id="houseHelp" hidden>
         <h3>솜이네 집 둘러보기</h3>
-        <p>가구를 직접 누르거나 방에 들어가 활동을 골라요. 발코니에서 꽃을 피우면 드레스룸에 토끼 옷이 생겨요!</p>
+        <p>친구와 손을 흔들어 인사해요. 가구를 직접 누르거나 방에 들어가 활동을 골라요. 발코니에서 꽃을 피우면 드레스룸에 토끼 옷이 생겨요!</p>
         <p>주방에서 도시락을 꾸미고 뚜껑을 닫아 보세요. 전망 데크에 다시 가면 내가 만든 도시락을 열 수 있어요.</p>
         <p>방향키 또는 WASD로 걷기 · M 방 찾아가기<br>Z 시점 바꾸기 · Enter 첫 활동 · Tab 다른 활동 선택<br>Esc 활동 끝내기 · 활동 밖에서 Esc 수변길로 돌아가기</p>
       </div>

@@ -8,14 +8,15 @@ const tau=2*Math.PI;
 const oak=0xb8744e,walnut=0x774531,cream=0xffecd0,porcelain=0xfffaf2,teal=0x346063;
 
 // A quiet evening sky behind the cutaway, with the lake below the roofline.
-function eveningSky(){
+function windowSky(period){
   return texture(1536,1024,(c,w,h)=>{
     const sky=c.createLinearGradient(0,0,0,h);
-    ['#283456','#686398','#e29a98','#ffca9b','#6b7598','#303856'].forEach((color,i)=>
+    const hex=value=>'#'+value.toString(16).padStart(6,'0');
+    [hex(period.top),hex(period.sky),hex(period.horizon),hex(period.horizon),hex(period.sky),hex(period.top)].forEach((color,i)=>
       sky.addColorStop([0,.29,.51,.61,.69,1][i],color));
     c.fillStyle=sky;c.fillRect(0,0,w,h);
     const rand=i=>Math.abs(Math.sin(i*73.2)*157)%1;
-    for(let i=1;i<150;i++){
+    for(let i=1;i<150*period.stars;i++){
       const x=rand(i)*w,y=rand(i+219)*h*.51,s=i%7?1:3;
       c.fillStyle='#ffefd2aa';
       c.fillRect(x-s,y,s*2,1);c.fillRect(x,y-s,1,s*2);
@@ -107,7 +108,7 @@ function cushion(){
 
 export function apartment(){
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,90);
-  scene.background=eveningSky();
+  let backgroundPeriod;
   const sun=new T.DirectionalLight(0xffdfb4,2.1);
   sun.position.set(0,16,12);sun.target.position.set(8,0,5);
   sun.castShadow=true;
@@ -429,7 +430,12 @@ export function apartment(){
     if(x>=0&&z>=0&&x<=16&&z<=11.2)return {x,z};
   }
   let pose;
-  function draw(renderer,aspect,home,player,reduced){
+  function draw(renderer,aspect,home,player,reduced,period){
+    if(backgroundPeriod!==period){
+      scene.background?.dispose();
+      scene.background=windowSky(period);
+      backgroundPeriod=period;
+    }
     const {p,route,closeUp}=home;
     pose??=homeEffects(scene,player,round);
     const shot=pose(home,reduced);
@@ -451,5 +457,5 @@ export function apartment(){
     renderer.shadowMap.enabled=true;
     renderer.render(scene,camera);
   }
-  return {scene,draw,floorPoint};
+  return {scene,camera,draw,floorPoint};
 }

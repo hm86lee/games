@@ -4,6 +4,9 @@ import {nickname} from '../../site/games/gwanggyo-lake/nickname.mjs';
 import {HIDE,initial,change,siteFor} from '../../site/games/gwanggyo-lake/outings.mjs';
 import {nearby} from '../../site/games/gwanggyo-lake/walk.mjs';
 
+import {validStyle,HOME,YARD,fieldWidth,fieldDepth} from '../../site/games/gwanggyo-lake/profile.mjs';
+import {slabs} from '../../site/games/gwanggyo-lake/plan.mjs';
+
 const origin='https://hm86lee.github.io';
 const capacity=8;
 
@@ -20,10 +23,16 @@ export default {
 };
 
 // Centimetres and hundredths of a radian. No arbitrary strings or client IDs.
-function valid(p){
+function valid(p,space){
   if(!Array.isArray(p)||p.length!==4||!p.every(Number.isInteger))return false;
   const [x,z,face,pose]=p,r=Math.hypot(x,z);
-  if(r<2968||r>3432||Math.abs(face)>315||pose<0||pose>2)return false;
+  if(Math.abs(face)>315||pose<0)return false;
+  if(space===HOME){
+    if(pose===3)return x===0&&z===0&&face===0;
+    return pose<=1&&slabs.some(([l,t,r,b])=>x>=l*100&&x<=r*100&&z>=t*100&&z<=b*100);
+  }
+  if(space===YARD)return pose<=1&&Math.abs(x)<=fieldWidth*100&&Math.abs(z)<=fieldDepth*100;
+  if(r<2968||r>3432||pose>2)return false;
   if(pose===2)return Math.abs(Math.atan2(x,z))<.156;
   return !(Math.abs(x+275)<154 && Math.abs(z-3100)<76);
 }
@@ -39,8 +48,11 @@ function send(member,message){
 function broadcast(room,message,filter=()=>true){
   for(const member of room)if(filter(member.s))send(member,message);
 }
-function snapshot({id,p,sid,social,nick},introduce=false){
-  return {id,p,...(sid?{sid,social}:{}),...(introduce&&nick?{nick}:{})};
+const area=s=>s.space??0;
+const roster=(room,me)=>room.filter(({s})=>s!==me&&s.p&&area(s)===area(me)).map(({s})=>snapshot(s,true));
+const walkingPairs=room=>room.filter(({s})=>s.pair&&s.pair.ids[0]===s.sid&&!s.pair.game).map(m=>m.s.pair);
+function snapshot({id,p,sid,social,nick,style},introduce=false){
+  return {id,p,...(style?{style}:{}),...(sid?{sid,social}:{}),...(introduce&&nick?{nick}:{})};
 }
 
 function lights(room){
@@ -52,7 +64,7 @@ function glowState({ticks,people,complete}){
 function share(room,light){
   for(const m of room){
     m.s.light=light;save(m);
-    if(m.s.social)send(m,glowState(light));
+    if(m.s.social&&!area(m.s))send(m,glowState(light));
   }
 }
 function both(room,ids){
@@ -60,7 +72,7 @@ function both(room,ids){
 }
 function save(m){m.ws.serializeAttachment(m.s);}
 function validPair(room,a,b,kind){
-  if(!a?.social||!b?.social||!allowed(a,b)||b.quiet||a.p?.[3]!==0||b.p?.[3]!==0||distance(a,b)>5)return false;
+  if(!a?.social||!b?.social||area(a)||area(b)||!allowed(a,b)||b.quiet||a.p?.[3]!==0||b.p?.[3]!==0||distance(a,b)>5)return false;
   if(kind>=HIDE)return [a,b].every(s=>s.games&&nearby({x:s.p[0],z:s.p[1]})===siteFor(kind));
   // The strip in front of the bench has no radial exit.
   if([a,b].some(({p:[x,z]})=>z>0&&z<3025&&x>-465&&x<-92))return false;
@@ -85,7 +97,7 @@ function start(room,pair){
   for(const m of both(room,pair.ids)){
     delete m.s.ask;m.s.pair=pair;save(m);
   }
-  broadcast(room,{type:'pair',pair},s=>s.social&&(!pair.game||pair.ids.includes(s.sid)));
+  broadcast(room,{type:'pair',pair},s=>!area(s)&&s.social&&(!pair.game||pair.ids.includes(s.sid)));
 }
 function finish(room,pair,now){
   for(const m of both(room,pair.ids)){
@@ -95,7 +107,7 @@ function finish(room,pair,now){
     m.s.p[3]=0;save(m);
     broadcast(room,{type:'pose',...snapshot(m.s)},s=>!s.social);
   }
-  broadcast(room,{type:'end',key:pair.key,now},s=>s.social&&(!pair.game||pair.ids.includes(s.sid)));
+  broadcast(room,{type:'end',key:pair.key,now},s=>!area(s)&&s.social&&(!pair.game||pair.ids.includes(s.sid)));
 }
 // Absolute deadlines survive hibernation. Settle them before accepting any
 // input. Clients also release the UI locally at the same server time.
@@ -123,7 +135,7 @@ export class LakeRoom {
     settle(room,now);
     this.ctx.acceptWebSocket(socket);
     socket.serializeAttachment({id,sid,p:null,at:now,tokens:20,wave:0,hidden:[]});
-    socket.send(JSON.stringify({type:'hello',id,sid,now,peers:room.filter(m=>m.s.p).map(m=>snapshot(m.s,true))}));
+    socket.send(JSON.stringify({type:'hello',id,sid,now,peers:roster(room,{})}));
     return true;
   }
   fetch(){
@@ -141,14 +153,15 @@ export class LakeRoom {
       a.games=cmd[3]===1;
       // Older clients only supply the quiet flag. Invalid labels fall back to coat colour.
       a.nick=nickname(cmd[2]);
-      const pairs=room.filter(m=>m.s.pair?.ids[0]===m.s.sid&&m.s.pair&&!m.s.pair.game).map(m=>m.s.pair);
+      const pairs=walkingPairs(room);
       send(me,{type:'clock',now,pairs,nick:a.nick,light:glowState(lights(room))});
       a.light=lights(room);
       return;
     }
     if(!a.social||!a.p)return;
-    const b=target&&room.find(m=>m.s.sid===target&&m!==me&&m.s.p&&m.ws.readyState===1)?.s;
+    const b=target&&room.find(m=>m.s.sid===target&&m!==me&&area(m.s)===area(a)&&m.s.p&&m.ws.readyState===1)?.s;
     const fail=()=>send(me,{type:'unavailable'});
+    if(area(a)&&!['feel','hide','quiet'].includes(op))return fail();
     if(op==='play'){
       const pair=a.pair;
       if(!pair?.game||pair.key!==target||cmd[3]!==(pair.rev??0))return;
@@ -178,7 +191,7 @@ export class LakeRoom {
     }else if(op==='note'&&index(value,3)){
       if(now-(a.note||0)<165||Math.abs(Math.atan2(a.p[0],a.p[1])+2.16)>.156)return;
       a.note=now;
-      broadcast(room,{type:'note',sid:a.sid,value},s=>s!==a&&s.social&&s.p&&distance(a,s)<=12&&allowed(a,s));
+      broadcast(room,{type:'note',sid:a.sid,value},s=>!area(s)&&s!==a&&s.social&&s.p&&distance(a,s)<=12&&allowed(a,s));
     }else if(op==='ask'&&index(value,actions.length)){
       if(a.ask||a.pair||b?.ask||b?.pair||now<(a.next||0)||!validPair(room,a,b,value))return fail();
       a.next=now+4000;
@@ -218,9 +231,9 @@ export class LakeRoom {
         if(a.ask?.ids.includes(target))retract(room,a.ask,'cancel');
         if(a.pair?.ids.includes(target))finish(room,a.pair,now);
       }
-    }else if(op==='feel'&&index(value,7)&&!a.pair&&!b?.pair&&b?.social&&allowed(a,b)&&distance(a,b)<=5&&now-a.wave>=1500){
+    }else if(op==='feel'&&index(value,7)&&!a.pair&&!b?.pair&&b?.social&&a.p[3]!==3&&b.p[3]!==3&&allowed(a,b)&&distance(a,b)<=5&&now-a.wave>=1500){
       a.wave=now;
-      broadcast(room,{type:'feel',sid:a.sid,value,target,now},s=>s.social&&allowed(a,s));
+      broadcast(room,{type:'feel',sid:a.sid,value,target,now},s=>area(s)===area(a)&&s.social&&allowed(a,s));
     }else send(me,{type:'unavailable'});
   }
   webSocketMessage(socket,message){
@@ -235,9 +248,9 @@ export class LakeRoom {
       return;
     }
     if(message==='wave'){
-      if(a.p&&!a.pair&&now-a.wave>=1500){
+      if(a.p&&a.p[3]!==3&&!a.pair&&now-a.wave>=1500){
         a.wave=now;
-        broadcast(room,{type:'wave',id:a.id,sid:a.sid},s=>s!==a&&allowed(a,s));
+        broadcast(room,{type:'wave',id:a.id,sid:a.sid},s=>area(s)===area(a)&&s!==a&&allowed(a,s));
       }
     }else{
       let p;
@@ -245,16 +258,27 @@ export class LakeRoom {
       if(Array.isArray(p)&&typeof p[0]==='string'){
         this.command(room,me,p,now);
       }else{
-        if(!valid(p)){socket.close(1008,'pose');return;}
+        // Extended poses change space, appearance and position together. Old
+        // clients keep their four-integer lake protocol and never see indoor coordinates.
+        const extended=Array.isArray(p)&&p.length===9&&a.social;
+        const space=extended?p[4]:0,style=extended?p.slice(5):null;
+        if(extended)p=p.slice(0,4);
+        if(!index(space,3)||extended&&!validStyle(style)||!valid(p,space)){socket.close(1008,'pose');return;}
         if(a.pair){save(me);return;}
-        if(a.ask&&(p[3]!==0||p[0]!==a.p[0]||p[1]!==a.p[1]))retract(room,a.ask,'cancel');
+        const changed=area(a)!==space;
+        if(a.ask&&(changed||p[3]!==0||p[0]!==a.p[0]||p[1]!==a.p[1]))retract(room,a.ask,'cancel');
         if(p[3]===2&&a.p?.[3]!==2&&room.filter(m=>m.s.p?.[3]===2||m.s.pair?.kind===SIT).length>=2){
           p[3]=0;
           send(me,{type:'stand',id:a.id});
         }
-        const first=!a.p;
+        const first=!a.p||changed;
+        if(changed&&a.p)broadcast(room,{type:'leave',id:a.id,sid:a.sid,moved:true},s=>s!==a&&area(s)===area(a));
+        a.space=space;
+        if(style)a.style=style;
         a.p=p;
-        broadcast(room,{type:'pose',...snapshot(a,first)},s=>s!==a);
+        if(changed)send(me,{type:'space',space,peers:roster(room,a),
+          ...(space?{}:{pairs:walkingPairs(room),light:glowState(lights(room))})});
+        broadcast(room,{type:'pose',...snapshot(a,first)},s=>s!==a&&area(s)===space);
       }
     }
     socket.serializeAttachment(a);
@@ -279,7 +303,7 @@ export class LakeRoom {
       share(room.filter(m=>m!==me),light);
     }
     socket.serializeAttachment(null);
-    if(p)broadcast(room,{type:'leave',id,sid},s=>s!==me.s);
+    if(p)broadcast(room,{type:'leave',id,sid},s=>s!==me.s&&area(s)===area(me.s));
     for(const {ws,s} of room)if(s!==me.s&&s.hidden?.includes(sid)){
       s.hidden=s.hidden.filter(k=>k!==sid);
       ws.serializeAttachment(s);

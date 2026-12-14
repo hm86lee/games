@@ -79,7 +79,7 @@ test('start by keyboard, wind, sit, save a photo and rejoin after opening offlin
   expect(errors).toEqual([]);
 });
 
-test('keyboard visit from Hillstate pauses the lake room and returns to the same deck',async({page})=>{
+test('keyboard visit from Hillstate keeps the lake room and returns to the same deck',async({page})=>{
   test.setTimeout(process.env.CI?180000:105000);
   const errors=[],joins=[],poses=[];
   page.on('pageerror',err=>errors.push(err.message));
@@ -90,7 +90,7 @@ test('keyboard visit from Hillstate pauses the lake room and returns to the same
       const p=JSON.parse(data);
       if(Number.isInteger(p[0]))poses.push(p);
     });
-    socket.send(JSON.stringify({type:'hello',id:1,peers:[]}));
+    socket.send(JSON.stringify({type:'hello',id:1,sid:'solo',now:Date.now(),peers:[]}));
   });
   await page.goto(path);await entry(page);
   const press=key=>page.keyboard.press(key);
@@ -114,7 +114,8 @@ test('keyboard visit from Hillstate pauses the lake room and returns to the same
   await press('v');
   await expect(page.locator('#location')).toHaveText('솜이네 집');
   await expect(page.locator('#place')).toHaveText('현관');
-  await expect(page.locator('#friends')).toBeHidden();
+  await expect(page.locator('#friends')).toBeDisabled();
+  await expect.poll(()=>poses.at(-1)?.[4]).toBe(1);
   await press('p');await press('l');
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await chooseFourth();
@@ -133,9 +134,9 @@ test('keyboard visit from Hillstate pauses the lake room and returns to the same
   await press('Escape');
   await expect(page.locator('#place')).toHaveText('힐스테이트 광교 수변길');
   await expect(page.locator('#presence')).toHaveText('1번 호수 · 1명');
-  expect(joins).toEqual([joins[0],joins[0]]);
-  expect(poses.at(-1)).toEqual(before);
-  expect(poses.every(([x,z])=>Math.hypot(x,z)>2900)).toBe(true);
+  expect(joins).toHaveLength(1);
+  await expect.poll(()=>poses.at(-1)).toEqual(before);
+  expect(poses.filter(p=>p[4]===1).some(p=>p[3]===1)).toBe(true);
   await expect(visit).toBeVisible();
   await press('Enter');
   await expect(page.locator('#reflection')).toBeVisible();
@@ -144,6 +145,31 @@ test('keyboard visit from Hillstate pauses the lake room and returns to the same
 
 test.describe('lake at 320px',()=>{
   test.use({viewport:{width:320,height:568},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  test('KST sky updates during a visit and a saved profile reopens with its unlocked coat',async({page})=>{
+    test.setTimeout(90000);
+    await mockRoom(page);
+    await page.clock.setFixedTime(new Date('2026-12-13T15:00:00Z'));
+    await page.goto(path);await entry(page);
+    const skies=new Set();
+    for(const [i,name] of ['새벽','아침','낮','저녁','밤'].entries()){
+      await page.clock.setFixedTime(new Date(Date.UTC(2026,11,14,[0,5,10,17,20][i]-9)));
+      await expect(page.locator('#world')).toHaveAttribute('data-period',name);
+      await expect(page.locator('#timeLabel')).toContainText(name);
+      const photo=await page.screenshot({path:'.harness/lake-sky-'+i+'.jpg'});
+      skies.add(photo.toString('base64'));
+    }
+    expect(skies.size).toBe(5);
+    await page.evaluate(()=>{
+      localStorage.setItem('gwanggyo-lake.house.v1','{"v":1,"outfit":3,"water":3}');
+    });
+    await page.reload();await entry(page);await page.tap('#customize');
+    await expect(page.locator('#outfit')).toHaveValue('3');
+    await page.selectOption('#hair','3');await page.selectOption('#face','2');await page.selectOption('#hat','1');
+    await page.tap('#doneStyle');await start(page);
+    await expect(page.locator('#nametags [data-self=true]')).toHaveAttribute('data-style','3.2.3.1');
+    await page.reload();await start(page);
+    await expect(page.locator('#nametags [data-self=true]')).toHaveAttribute('data-style','3.2.3.1');
+  });
   test('requires a nickname, joins room one, recovers and offers other rooms when full',async({page})=>{
     test.setTimeout(150000);
     const sent=[];
@@ -240,6 +266,13 @@ test.describe('lake at 320px',()=>{
     for(const [i,name] of [[1,'나뭇잎 연주'],[2,'오리에게 인사'],[3,'물빛 만지기'],[0,'앉아 쉬기']]){
       await go(i);
       await expect(page.locator('#action')).toHaveText(name,{timeout:process.env.CI ? 85000 : 42000});
+      const animal=['오리','까치','뱀','고라니'][i];
+      await expect(page.locator('#watch')).toHaveText(animal+' 보기');
+      await page.tap('#watch');
+      await expect(page.locator('#watch')).toHaveAttribute('aria-pressed','true');
+      await page.screenshot({path:'.harness/lake-animal-'+i+'.jpg'});
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#watch')).toHaveAttribute('aria-pressed','false');
       if(i===3){
         await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
         const prior=await read(page);

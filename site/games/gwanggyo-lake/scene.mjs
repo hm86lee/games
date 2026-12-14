@@ -7,7 +7,12 @@ import {BOW,FIVE,PHOTO,DANCE,SIT,WALK} from './duet.mjs';
 import {glyphs} from './social.mjs';
 import {glow,park,shadow,texture} from './park.mjs';
 import {evening} from './evening.mjs';
-import {sky,water} from './water.mjs';
+import {daylight} from './daylight.mjs';
+import {appearance} from './appearance.mjs';
+import {schoolyard} from './yard.mjs';
+import {wildlife} from './wildlife.mjs';
+import {walkable} from './plan.mjs';
+import {sky,water,lightSky} from './water.mjs';
 import {apartment} from './apartment.mjs';
 import {outfits} from './home-play.mjs';
 import {playScenes} from './play-scenes.mjs';
@@ -46,26 +51,7 @@ const badges=glyphs.map((path,i)=>texture(128,128,c=>{
   if(i===4){c.fillStyle='#ff7e88';c.fill(shape);}
   c.stroke(shape);
 }));
-function hoodAccessories(head){
-  const hats=outfits.map(()=>new T.Group());
-  head.add(...hats);
-  const sphere=new T.SphereGeometry(.5,18,12);
-  function oval(index,color,x,y,z,w,h,d,tilt=0){
-    const part=new T.Mesh(sphere,new T.MeshLambertMaterial({color}));
-    part.position.set(x,y,z);part.scale.set(w,h,d);part.rotation.z=tilt;
-    hats[index].add(part);
-  }
-  for(const s of [-1,1]){
-    oval(1,0x87ce44,s*.112,.52,0,.33,.14,.18,s*.63);
-    oval(2,0x5362a9,s*.3,.348,0,.296,.296,.18);
-    oval(2,0xffc297,s*.3,.348,.064,.186,.186,.094);
-    oval(3,0xff95a9,s*.165,.561,0,.214,.57,.175,-s*.25);
-    oval(3,0xffead5,s*.173,.605,.06,.117,.372,.092,-s*.25);
-  }
-  return hats;
-}
-
-function courier(scene,model,{color,prefs}){
+function courier(scene,model,color){
   const actor=new T.Group(),avatar=model.clone(),parts={};
   actor.add(avatar);
   scene.add(actor);
@@ -80,13 +66,12 @@ function courier(scene,model,{color,prefs}){
     if(i<1)return;
     if(!fabrics.has(i)){
       const mat=p.material.clone();
-      if(color)mat.color.set(color).multiplyScalar(i===3?.53:1);
       fabrics.set(i,mat);
     }
     p.material=fabrics.get(i);
   });
-  const hats=prefs&&hoodAccessories(parts.Head);
-  let outfit=-1,headroom=0;
+  const dress=appearance(parts.Head,fabrics,color);
+  let headroom=0,expression=0,styleKey='';
   const shade=shadow(actor,1.86,1.25);
   const lamp=glow(parts.Lantern,0,-.29,-.13,.97,0xffa23d);
   let pin;
@@ -114,13 +99,9 @@ function courier(scene,model,{color,prefs}){
     mesh.quaternion.setFromUnitVectors(up,span.normalize());
   }
   let step=0,amount=0;
-  function pose(dt,time,walking,seated,wave,feeling,reduced){
-    if(prefs&&outfit!==prefs.outfit){
-      outfit=prefs.outfit;
-      for(const [i,mat] of fabrics)mat.color.setHex(outfits[outfit][i]);
-      hats.forEach((hat,i)=>hat.visible=i===outfit);
-      headroom=[0,.19,.06,.4][outfit];
-    }
+  function pose(dt,time,walking,seated,wave,feeling,reduced,style){
+    const changed=dress(style);
+    if(changed)({headroom,expression,key:styleKey}=changed);
     step+=walking?dt*10:0;
     amount=T.MathUtils.damp(amount,walking?1:0,18,dt);
     const gait=Math.sin(feeling?.pair?.kind===WALK?feeling.t*10:step)*amount;
@@ -216,7 +197,10 @@ function courier(scene,model,{color,prefs}){
       avatar.position.y=.115*Math.abs(sway);
     }else parts.Head.rotation.z=0;
     if(badge.visible)badge.position.y+=headroom+avatar.position.y;
-    for(const eye of eyes)eye.scale.y=i===5||i===1?.009:.036;
+    for(const eye of eyes){
+      eye.visible=expression!==1;
+      eye.scale.y=i===5||i===1?.009:.036;
+    }
     if(smile)smile.scale.setScalar(i===5?1.45:1);
     if(pin){
       pin.visible=!badge.visible&&!pair;
@@ -225,14 +209,15 @@ function courier(scene,model,{color,prefs}){
       pin.scale.setScalar(wave?1.65:1);
     }
   }
-  return {actor,lamp,pose,avatar,badge,pin,parts,eyes,shade,get headroom(){return headroom;}};
+  return {actor,lamp,pose,avatar,badge,pin,parts,eyes,shade,get headroom(){return headroom;},get style(){return styleKey;}};
 }
 
-export async function makeScene(canvas,prefs) {
+export async function makeScene(canvas) {
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(51,1,.1,380);
   scene.fog=new T.FogExp2(0xe59b93,.0083);
-  scene.add(new T.HemisphereLight(0xfff2e8,0xbd91ab,1.75));
+  const ambient=new T.HemisphereLight(0xfff2e8,0xbd91ab,1.75);
+  scene.add(ambient);
   const sun=new T.DirectionalLight(0xffd0a0,2.02);
   sun.position.set(-12,15,4);
   scene.add(sun);
@@ -249,7 +234,8 @@ export async function makeScene(canvas,prefs) {
   });
   const u=lake.uniforms,effects=evening(scene),games=playScenes(scene);
   const {scene:model}=await new GLTFLoader().loadAsync('./courier.glb');
-  const local=courier(scene,model,{prefs}),drawNames=nameTags();
+  const local=courier(scene,model),drawNames=nameTags(),animals=wildlife(scene);
+  let period,yard,yardPlayer,onField=false;
   const {actor,lamp,pose}=local;
   let inside,indoorPlayer,indoors=false;
   const guests=new Map();
@@ -292,6 +278,7 @@ export async function makeScene(canvas,prefs) {
   resize();
   window.addEventListener('resize',resize);
   function floor(x,y){
+    if(onField)return yard.floorPoint(2*x/canvas.clientWidth-1,1-2*y/canvas.clientHeight);
     if(indoors)return inside.floorPoint(2*x/canvas.clientWidth-1,1-2*y/canvas.clientHeight);
     ray.setFromCamera({x:2*x/canvas.clientWidth-1,y:1-2*y/canvas.clientHeight},camera);
     const hit=ray.intersectObject(walk)[0];
@@ -310,22 +297,75 @@ export async function makeScene(canvas,prefs) {
     age=0;
     if(site===2)wave=2;
   }
+  // Reuse the same models when a friend changes scenes. Only the active
+  // scene owns a guest at a time, and the pose always comes from its socket.
+  function guestModel(id,parent,scale){
+    if(!guests.has(id))guests.set(id,courier(parent,model,coats[id-1]));
+    const guest=guests.get(id);
+    if(guest.actor.parent!==parent)parent.add(guest.actor);
+    guest.actor.scale.setScalar(scale);
+    return guest;
+  }
+  function drawVisitors(view,parent,dt,mood){
+    const place=view.home||view.yard,scale=view.home?.71:1;
+    const occupied=[place.p];
+    for(const [id,peer] of view.party.peers){
+      const guest=guestModel(id,parent,scale),root=guest.actor;
+      root.visible=!peer.private&&view.home?.active?.kind!=='toilet';
+      if(!root.visible)continue;
+      let {x,z}=peer;
+      // Spread simultaneous arrivals onto nearby free floor, never into a wall.
+      const fits=(x,z)=>occupied.every(p=>Math.hypot(p.x-x,p.z-z)>.9*scale);
+      if(!fits(x,z)){
+        for(let i=0;i<32;i++){
+          const a=i*Math.PI/4,r=(1+Math.floor(i/8))*scale;
+          const u=x+Math.cos(a)*r,v=z+Math.sin(a)*r;
+          if(fits(u,v)&&(view.home?walkable(u,v):Math.abs(u)<=11&&Math.abs(v)<=7)){x=u;z=v;break;}
+        }
+      }
+      occupied.push({x,z});
+      const pos=root.position;
+      const snap=view.reduced||guest.peer!==peer||Math.hypot(pos.x-x,pos.z-z)>3;
+      const mix=snap?1:1-Math.exp(-dt*16);
+      pos.set(pos.x+(x-pos.x)*mix,.015,pos.z+(z-pos.z)*mix);
+      root.rotation.y+=delta(root.rotation.y,peer.face)*mix;
+      guest.peer=peer;
+      guest.pose(dt,time,peer.walking,false,Math.max(0,(peer.waveUntil-performance.now())/1000),mood(peer),view.reduced,peer.style);
+      guest.parts.Lantern.visible=!view.home&&guest.parts.Lantern.visible;
+    }
+  }
   function draw(dt,view,s) {
     const {p,yaw,pitch,zoom,face,seated,walking,dest,mode,reduced}=view;
     time+=reduced?0:dt;
     flash=Math.max(0,flash-dt);
     wave=Math.max(0,wave-dt);
     age+=dt;
+    const {peers,self}=view.party;
+    for(const [id,guest] of guests)if(!peers.has(id)){
+      guest.actor.visible=false;
+      guest.peer=null;
+    }
+    const now=view.party.now(),wallTime=view.party.wallTime();
+    const current=daylight(wallTime);
+    if(period!==current){
+      period=current;lastMirror=-1;
+      lightSky(scene,dome,sun,ambient,period);
+      document.getElementById('timeLabel').lastChild.textContent=period.name+' 산책';
+      canvas.dataset.period=period.name;
+    }
+    const mood=who=>who.pair?{i:-1,t:(now-who.pair.at)/1000,pair:who.pair,side:who.side}:who.feeling?{i:who.feeling.i,t:(now-who.feeling.at)/1000}:null;
     if(view.home){
       if(!inside){
         inside=apartment();
-        indoorPlayer=courier(inside.scene,model,{prefs});
+        indoorPlayer=courier(inside.scene,model);
         indoorPlayer.actor.scale.setScalar(.71);
       }
       indoors=true;
       const kind=view.home.active?.kind;
-      indoorPlayer.pose(dt,time,walking,kind==='snack'||kind==='tv',0,null,reduced);
-      inside.draw(renderer,camera.aspect,view.home,indoorPlayer,reduced);
+      indoorPlayer.pose(dt,time,walking,kind==='snack'||kind==='tv',wave,mood(view),reduced,view.style());
+      drawVisitors(view,inside.scene,dt,mood);
+      inside.draw(renderer,camera.aspect,view.home,indoorPlayer,reduced,period);
+      if(dt>0)drawNames(view,inside.camera,indoorPlayer,guests);
       return;
     }
     if(indoors){
@@ -333,7 +373,19 @@ export async function makeScene(canvas,prefs) {
       indoors=false;
       lastMirror=-1;
     }
-    const {peers,self}=view.party;
+    onField=!!view.yard;
+    if(onField){
+      if(!yard){yard=schoolyard();yardPlayer=courier(yard.scene,model);}
+      const h=view.yard;
+      yardPlayer.pose(dt,time,walking,false,wave,mood(view),reduced,view.style());
+      yardPlayer.actor.position.set(h.p.x,.015,h.p.z);yardPlayer.actor.rotation.y=h.face;
+      drawVisitors(view,yard.scene,dt,mood);
+      yard.draw(renderer,camera.aspect,h,period,time,wallTime);
+      if(dt>0)drawNames(view,yard.camera,yardPlayer,guests);
+      lastMirror=-1;
+      return;
+    }
+    animals.update(time);
     const seats=[];
     if(seated)seats.push(self);
     for(const peer of peers.values())if(peer.seated)seats.push(peer.id);
@@ -345,20 +397,13 @@ export async function makeScene(canvas,prefs) {
       actor.rotation.y=seated?Math.PI:face;
       actor.position.set(seated?seat(self):p.x,deck+(seated?.025:0),seated?30.88:p.z);
     }
-    const now=view.party.now();
-    const mood=who=>who.pair?{i:-1,t:(now-who.pair.at)/1000,pair:who.pair,side:who.side}:who.feeling?{i:who.feeling.i,t:(now-who.feeling.at)/1000}:null;
     const riding=view.game?.kind===BOAT;
-    pose(dt,time,walking,riding||seated&&!view.intro,wave,mood(view),reduced);
+    pose(dt,time,walking,riding||seated&&!view.intro,wave,mood(view),reduced,view.style());
     highlight.visible=false;
     pool.visible=!seated&&!riding;
     pool.material.opacity=.4+flash*.45;
-    for(const [id,guest] of guests)if(!peers.has(id)){
-      guest.actor.visible=false;
-      guest.peer=null;
-    }
     for(const [id,peer] of peers){
-      if(!guests.has(id))guests.set(id,courier(scene,model,{color:coats[id-1]}));
-      const guest=guests.get(id),root=guest.actor;
+      const guest=guestModel(id,scene,1),root=guest.actor;
       let x=peer.seated?seat(id):peer.x,z=peer.seated?30.88:peer.z;
       // Two walkers can pick exactly the same map pin. Leave space for both coats.
       if(!peer.pair&&!peer.seated&&!seated&&Math.hypot(x-p.x,z-p.z)<1){
@@ -382,7 +427,7 @@ export async function makeScene(canvas,prefs) {
         highlight.visible=true;highlight.position.set(pos.x,deck+.023,pos.z);
       }
       if(root.visible)guest.pose(dt,time,peer.walking,peer.seated||riding&&peer===view.partner,Math.max(0,(peer.waveUntil-performance.now())/1000),
-        dx*dx+dz*dz<225?mood(peer):null,reduced);
+        dx*dx+dz*dz<225?mood(peer):null,reduced,peer.style);
     }
     effects.update(view,dt,time,now,actor,guests);
     const shared=view.light?.ticks||0;
@@ -409,11 +454,18 @@ export async function makeScene(canvas,prefs) {
     if(dest)goal.position.set(dest.x,deck+.015,dest.z);
     if(view.intro){
       const {width,height}=view.intro,w=canvas.clientWidth,h=canvas.clientHeight;
-      const dist=Math.min(9,Math.max(3.65,2.55*h/Math.max(1,Math.min(width,height))));
+      const dist=Math.min(12,Math.max(3.65,2.55*h/Math.max(1,Math.min(width,height))));
       camera.position.set(0,deck+1.58,32+dist);
       target.set(0,deck+1.04,32);
       camera.setViewOffset(w,h,(w-width)/2,(h-height)/2,w,h);
       camera.near=.18;
+    }else if(view.watch!=null){
+      const i=view.watch,animal=animals.actors[i]||ducks[0].root;
+      target.copy(animal.position);
+      target.y+=[.25,.22,.16,.86][i];
+      const [x,y,z]=[[-.8,1,-3],[.36,.82,3.1],[-.64,1.65,2.45],[-3.23,.78,1.81]][i];
+      camera.position.set(target.x+x,target.y+y,target.z+z);
+      camera.near=.1;
     }else if(mode==='leaves'){
       const a=places[1].angle;
       camera.position.set(Math.sin(a)*36,6.1,Math.cos(a)*36);
@@ -459,6 +511,11 @@ export async function makeScene(canvas,prefs) {
       camera.fov=51;
     }else camera.fov=camera.aspect<.82?66:57;
     games.frame(view,camera,target,actor,guests,now,time);
+    // The close-up can look straight through the walker's usual position.
+    if(view.watch!=null){
+      actor.visible=false;
+      for(const guest of guests.values())guest.actor.visible=false;
+    }
     if(!view.intro&&camera.view?.enabled)camera.clearViewOffset();
     camera.updateProjectionMatrix();
     camera.lookAt(target);
@@ -468,7 +525,7 @@ export async function makeScene(canvas,prefs) {
     camera.getWorldDirection(forward);
     cutoff.setFromNormalAndCoplanarPoint(forward,camera.position);
     if(mode==='leaves')cutoff.constant-=4;
-    if(!riding&&mode!=='reflection'&&mode!=='leaves')cutoff.constant-=camera.position.distanceTo(target)-(view.pair?.kind===PHOTO?.45:1.28);
+    if(view.watch==null&&!riding&&mode!=='reflection'&&mode!=='leaves')cutoff.constant-=camera.position.distanceTo(target)-(view.pair?.kind===PHOTO?.45:1.28);
     lit=s.lit?Math.min(1,lit+(reduced?1:dt*1.25)):0;
     u.lit.value=lit;
     u.time.value=time;

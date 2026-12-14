@@ -4,7 +4,8 @@ const path='games/gwanggyo-lake/index.html';
 test.use({launchOptions:{args:['--enable-unsafe-swiftshader']}});
 // Only replace the transport. Both browsers run the release bundle and the real
 // LakeRoom handles each frame with fresh, structured-cloned attachments.
-async function lake(browser,baseURL){
+const {customize,visitSpaces}=require('../lake-spaces.cjs');
+async function lake(browser,baseURL,styled=false){
   const {LakeRoom}=await import('../../workers/lake/worker.mjs');
   globalThis.WebSocketRequestResponsePair=class {};
   const sockets=new Set(),errors=[];
@@ -30,6 +31,7 @@ async function lake(browser,baseURL){
       room.enter(socket);
     });
     await page.goto(path);
+    if(styled)await customize(page,mobile);
     await page.locator('#nickname').fill(mobile?'별빛수달':'Mango7');
     if(mobile)await page.tap('#startWalk');
     else await page.keyboard.press('Enter');
@@ -59,6 +61,13 @@ test.afterEach(async({browser})=>{
   for(const context of browser.contexts())await context.close();
   delete globalThis.WebSocketRequestResponsePair;
 });
+test('shared house and schoolyard keep both styles, movement, greetings and room isolation',async({browser,baseURL})=>{
+  test.setTimeout(process.env.CI?460000:240000);
+  const {a,b,errors}=await lake(browser,baseURL,true);
+  await visitSpaces(a,b);
+  expect(errors).toEqual([]);
+});
+
 test('two raincoats select by touch and F, exchange greetings and hide expressions',async({browser,baseURL})=>{
   test.setTimeout(150000);
   const {a,b,errors}=await lake(browser,baseURL);

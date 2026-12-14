@@ -26,6 +26,7 @@ nav{gap:4px}
 .company{display:flex;align-self:start;gap:6px;margin:8px 0 auto}
 .company button{padding:0 15px;gap:7px;font-size:14px}
 .company svg{color:var(--honey)}
+#friends:disabled{opacity:1;cursor:default}
 #friends[data-phase=live] svg{color:#84f0c6}
 #hello{background:#17454bdf}
 #rooms{display:flex;gap:7px;margin:17px 0 12px}
@@ -52,6 +53,14 @@ nav{gap:4px}
 #startQuiet{width:17px;height:17px;margin:0;accent-color:var(--honey)}
 #startWalk,#cancelJoin{width:100%;min-height:50px;margin-top:7px}
 #joinStatus{padding:8px 0 16px;outline:0}
+#customize,#doneStyle{width:100%;font-size:15px}
+#customize{color:#ffdf99;border-radius:15px;background:#39727366;border:1px solid #90e2cd6b;margin-bottom:11px}
+#customize::after{content:'›';font-size:21px;margin-left:6px}
+#wardrobe label{margin-bottom:7px;color:#e1efef}
+#wardrobe select{min-height:44px;min-width:58%;padding:0 8px;border-radius:13px;color:#fff0c6;background:#324e62;border:1px solid #ffffff38;font:inherit}
+#doneStyle{margin-top:12px;min-height:48px}
+@media(max-height:620px){#welcome #customize{margin:0 0 4px}#wardrobe label{margin-bottom:3px}#doneStyle{margin-top:4px}}
+@media(max-height:370px){#wardrobe:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:4px}#wardrobe label{display:block}#wardrobe select{display:block;width:100%}#doneStyle{grid-column:1/-1}}
 @media(max-width:740px) and (orientation:portrait){
   #welcome{margin:auto auto max(12px,env(safe-area-inset-bottom));padding:17px 19px}
   #welcome .bar{margin-bottom:11px}
@@ -65,8 +74,8 @@ nav{gap:4px}
   #welcome .lakeMark{display:none}
   #welcome .bar{margin:0 0 2px}
   #welcome .bar a{margin-top:-5px}
-  #naming{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
-  #naming>*{grid-column:1/-1;margin:0}
+  #identityForm{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
+  #identityForm>*{grid-column:1/-1;margin:0}
   #naming label[for=nickname]{position:absolute;clip-path:inset(100%)}
   #naming .roomPick{grid-column:1;font-size:0}
   #startRoom{font-size:14px;width:100%;min-width:0}
@@ -147,7 +156,14 @@ h3{font-size:15px;margin-top:18px;color:var(--honey)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 #near{align-self:start;padding:0 14px;margin-top:6px;font-size:13px;color:#ffdfac}
-.company:has(+ #near:not([hidden])){margin-bottom:0}
+#watch{position:absolute;top:calc(max(var(--gap),env(safe-area-inset-top)) + 64px);right:var(--gap);padding:0 15px;background:#215f51e6;color:#fff5cb;font-size:14px}
+#watch[aria-pressed=true]{background:#ffdb91;color:#372717}
+main:has(:is(#social,#invitation):not([hidden])) #watch{display:none}
+#watch:not([hidden])+#near{max-width:calc(100% - 105px);overflow-wrap:anywhere}
+@media(max-width:520px){#watch{top:calc(max(var(--gap),env(safe-area-inset-top)) + 108px);padding:0 11px;font-size:13px}}
+@media(max-width:370px){#fromYard svg{display:none}}
+footer:has(#social:not([hidden])) :is(#activities,#packLunch){display:none}
+.company:has(~ #near:not([hidden])){margin-bottom:0}
 #near:not([hidden]){margin-bottom:auto}
 #social,#invitation,#reply{padding:7px 13px;border-radius:22px;font-size:14px}
 #social,#invitation{width:min(360px,100vw - 20px);max-height:50dvh;overflow:auto;overscroll-behavior:contain}
@@ -220,7 +236,7 @@ footer:has(#social:not([hidden])) :is(.actions,#notice,#reply),footer:has(#invit
 #outings,#packLunch{border-radius:26px;padding:3px;background:#16464aee;border-color:#ffe6b6;display:flex;gap:2px}
 #outings button,#packLunch{font-size:14px;padding-inline:15px;white-space:nowrap}
 #outings button+button{border-left:1px solid #fff3}
-#outings[data-site="0"] #bubbles,#outings[data-site="1"] button:not(#bubbles),
+#outings[data-site="0"] #bubbles,#outings[data-site="1"] button:not(#bubbles,#toYard),#outings[data-site="0"] #toYard,
 #social:not([hidden])~#outings,#invitation:not([hidden])~#outings,.atPlay main,.atPlay #nametags{display:none}
 #outing{width:100vw;max-width:none;height:100dvh;max-height:none;inset:0;padding:0;border:none;border-radius:0;background:transparent;backdrop-filter:none;box-shadow:none;margin:0;overflow:hidden}
 #outing::backdrop{background:transparent}

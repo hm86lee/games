@@ -1,3 +1,4 @@
+import {space,validStyle} from './profile.mjs';
 import {nickname} from './nickname.mjs';
 const endpoint='wss://lake.tiny-playground-kr.workers.dev/v1/';
 const awayLimit=3*60*1000;
@@ -6,18 +7,24 @@ export const names=['민트','산호','하늘','보라','분홍','연두','귤�
 export const label=peer=>peer.hidden||!peer.nick?names[peer.id-1]+' 비옷':peer.nick+(peer.duplicate?' · '+peer.id:'');
 const validId=id=>Number.isInteger(id)&&id>=1&&id<=coats.length;
 export function pack(view){
-  const {x,z}=view.p;
-  const face=Math.atan2(Math.sin(view.face),Math.cos(view.face));
+  if(view.home?.active?.kind==='toilet')return [0,0,0,3];
+  const {p:{x,z},face:angle}=view.home||view.yard||view;
+  const face=Math.atan2(Math.sin(angle),Math.cos(angle));
   return [Math.round(x*100),Math.round(z*100),Math.round(face*100),view.seated?2:view.walking?1:0];
 }
 
 export function together(view,refresh,notice,event){
   const peers=new Map();
   let socket,room=0,self=0,phase='entry',retry,timer,ping,away,attempt=0;
+  let serverSpace=0;
+  const muted=new Set();
   let sid,joined,offset=0,chosen='';
   const now=()=>performance.now()+offset;
   function send(...cmd){
     if(!sid||socket?.readyState!==1)return false;
+    if(cmd[0]==='hide'){
+      if(cmd[1])muted.add(cmd[2]);else muted.delete(cmd[2]);
+    }
     socket.send(JSON.stringify(cmd));
     return true;
   }
@@ -33,7 +40,7 @@ export function together(view,refresh,notice,event){
     suspendChecks();clearTimeout(retry);clearTimeout(away);
     const old=socket;
     socket=null;self=0;sid=null;lastWave=0;event({type:'clear'});peers.clear();previous='';
-    old?.close();
+    serverSpace=0;muted.clear();old?.close();
   }
   function stop(reason='entry'){
     room=0;attempt=0;chosen='';view.nick='';
@@ -63,14 +70,25 @@ export function together(view,refresh,notice,event){
   function publish(now){
     if(view.pair||!self||now-lastSend<150||socket.readyState!==1||socket.bufferedAmount>1024)return;
     lastSend=now;
-    const payload=JSON.stringify(pack(view));
+    const p=pack(view);
+    if(sid&&view.style)p.push(space(view),...view.style());
+    const payload=JSON.stringify(p);
     if(payload!==previous){
       socket.send(payload);previous=payload;
     }
   }
-  function pose({id,p,sid,social,nick}){
+  function changeSpace(){
+    event({type:'clear'});peers.clear();distinguish();
+    lastSend=-Infinity;
+    publish(performance.now());
+    status(phase);
+  }
+  function pose({id,p,sid,social,nick,style}){
     if(!validId(id)||id===self||!Array.isArray(p)||p.length!==4||!p.every(Number.isInteger))return;
     const peer=peers.get(id)?.sid===sid&&peers.has(id)?peers.get(id):{id,sid,social,nick:nickname(nick),waveUntil:0};
+    if(validStyle(style))peer.style=style;
+    peer.private=p[3]===3;
+    peer.hidden=muted.has(sid);
     Object.assign(peer,{x:p[0]/100,z:p[1]/100,face:p[2]/100,walking:p[3]===1,seated:p[3]===2});
     peers.set(id,peer);
   }
@@ -87,8 +105,21 @@ export function together(view,refresh,notice,event){
     if(msg?.type==='clock'){
       offset=msg.now-(performance.now()+joined)/2;
       if('nick' in msg){view.nick=nickname(msg.nick);distinguish();}
+      if(space(view))return;
       if(msg.light)event(msg.light);
       for(const pair of msg.pairs||[])event({type:'pair',pair});
+      return;
+    }
+    if(self&&msg?.type==='space'){
+      serverSpace=msg.space;
+      if(serverSpace!==space(view))return;
+      peers.clear();msg.peers.forEach(pose);distinguish();
+      if(msg.light)event(msg.light);
+      for(const pair of msg.pairs||[])event({type:'pair',pair});
+      status('live');return;
+    }
+    if(self&&serverSpace!==space(view)){
+      if(msg?.type==='ask')send('answer',0,msg.ask.key);
       return;
     }
     if(!validId(msg?.id)){
@@ -105,10 +136,10 @@ export function together(view,refresh,notice,event){
         offset=msg.now-joined;
         send('join',Number(!!view.quiet),chosen,1);
       }
-      msg.peers.forEach(pose);
+      if(!space(view))msg.peers.forEach(pose);
       distinguish();
       // Spread simultaneous arrivals along the deck, without moving returning walkers.
-      if(view.p.x===0&&view.p.z===32&&!view.seated&&(peers.size||id>1)){
+      if(!space(view)&&view.p.x===0&&view.p.z===32&&!view.seated&&(peers.size||id>1)){
         const x=Array.from({length:8},(_,i)=>((id-1+i)%8)*1.25).find(x=>
           ![...peers.values()].some(p=>Math.abs(p.x-x)<1 && p.z>29));
         if(x)view.p={x,z:Math.sqrt(32**2-x**2)};
@@ -116,7 +147,7 @@ export function together(view,refresh,notice,event){
       lastSend=-Infinity;publish(performance.now());
       scheduleCheck();
       status('live');
-      notice(peers.size?'친구가 있어요. 비옷을 눌러 인사해요.':'친구도 '+room+'번 호수에 들어오면 만날 수 있어요.',5500);
+      if(!space(view))notice(peers.size?'친구가 있어요. 비옷을 눌러 인사해요.':'친구도 '+room+'번 호수에 들어오면 만날 수 있어요.',5500);
     }else if(self===id&&msg.type==='stand'){
       view.seated=false;view.changed=true;
       notice('벤치 두 자리가 모두 찼어요.');
@@ -137,7 +168,7 @@ export function together(view,refresh,notice,event){
         if(msg.sid&&msg.sid!==peers.get(id)?.sid)return;
         event(msg);
         const leaving=peers.get(id);
-        if(peers.delete(id)){distinguish();notice(label(leaving)+' 님이 산책을 마쳤어요.');}
+        if(peers.delete(id)){distinguish();if(!msg.moved)notice(label(leaving)+' 님이 산책을 마쳤어요.');}
       }else return;
       status('live');
     }
@@ -174,7 +205,7 @@ export function together(view,refresh,notice,event){
   }
   function resume(){
     clearTimeout(away);
-    if(view.home||!room||document.hidden)return;
+    if(!room||document.hidden)return;
     if(!navigator.onLine){pause();return;}
     if(!socket&&phase==='offline'){attempt=0;connect();}
     else if(socket&&self)check(5000);
@@ -194,5 +225,6 @@ export function together(view,refresh,notice,event){
     suspendChecks();
     away=setTimeout(pause,awayLimit);
   });
-  return {join,stop,wave,publish,pause,resume,peers,now,send,get sid(){return sid;},get self(){return self;}};
+  return {join,stop,wave,publish,pause,resume,peers,now,send,changeSpace,
+    wallTime:()=>self&&sid?now():Date.now(),get sid(){return sid;},get self(){return self;}};
 }

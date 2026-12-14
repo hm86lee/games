@@ -3,6 +3,61 @@ const assert=require('node:assert/strict');
 const rules=import('../site/games/gwanggyo-lake/walk.mjs');
 const server=import('../workers/lake/worker.mjs');
 
+test('KST changes at midnight, 05, 10, 17 and 20 regardless of system timezone',async()=>{
+  const {daylight}=await import('../site/games/gwanggyo-lake/daylight.mjs');
+  const names=['새벽','아침','낮','저녁','밤'];
+  for(const [i,hour] of [0,5,10,17,20].entries()){
+    const boundary=Date.UTC(2026,11,14,hour-9);
+    assert.equal(daylight(boundary).name,names[i]);
+    assert.equal(daylight(boundary-1).name,names.at(i-1));
+  }
+});
+
+test('old wardrobe supplies the coat while malformed and future styles stay protected',async()=>{
+  const {readStyle,validStyle}=await import('../site/games/gwanggyo-lake/profile.mjs');
+  assert.deepEqual(readStyle(null,3),{style:[0,0,3,0]});
+  assert.deepEqual(readStyle('{"v":1,"face":1,"hair":2,"hat":4}',2),{style:[2,1,2,4]});
+  for(const raw of ['{}','{bad','{"v":2,"face":1,"hair":2,"hat":4}'])assert.equal(readStyle(raw,1).locked,true);
+  for(const look of [[4,0,0,0],[0,-1,0,0],[0,0,4,0],[0,0,0,6],[0,0,0,'2'],[1,2]])assert.equal(validStyle(look),false);
+});
+
+test('the house and schoolyard have separate rosters, private poses and verified looks',async t=>{
+  const {join,pass}=await fixture(t);
+  const {pack}=await import('../site/games/gwanggyo-lake/together.mjs');
+  const a=join(0,3200,'우유'),b=join(150,3200,'귤'),old=join(260);
+  const style=[3,2,1,4];
+  a.input(110,520,123,0,1,...style);
+  assert.equal(b.log.at(-1).type,'leave');
+  b.input(110,520,0,0,2,...style);
+  assert.equal(old.log.at(-1).type,'leave');
+  const log=old.log.length;
+  assert.deepEqual(b.log.at(-1).peers,[]);
+  a.input('feel',0,b.sid);
+  assert.equal(a.log.at(-1).type,'unavailable');
+  b.input(110,520,0,0,1,...style);
+  assert.deepEqual(b.log.at(-1).peers[0].style,style);
+  assert.equal(a.log.at(-1).nick,'귤');
+  a.input('feel',4,b.sid);
+  assert.equal(b.log.at(-1).type,'feel');
+  a.input('ask',0,b.sid);
+  assert.equal(a.log.at(-1).type,'unavailable');
+  const pose=pack({home:{active:{kind:'toilet'}}});
+  assert.deepEqual(pose,[0,0,0,3]);
+  a.input(...pose,1,...style);
+  assert.deepEqual(b.log.at(-1).p,pose);
+  assert.equal(old.log.length,log);
+  pass(2000);
+  const late=join(305);
+  assert.deepEqual(late.log[0].peers.map(p=>p.sid),[old.sid]);
+  a.input(0,3200,100,0,0,...style);
+  assert.equal(a.log.at(-1).peers.length,2);
+  assert.equal(b.log.at(-1).type,'leave');
+  assert.deepEqual(old.log.at(-1).style,style);
+  for(const invalid of [[1101,0,0,0,2,...style],[0,0,0,0,1,...style],[0,3200,0,0,0,9,0,0,0]]){
+    const bad=join();bad.input(...invalid);assert.equal(bad.readyState,3);
+  }
+});
+
 test('only the stretch of deck along Hillstate offers a visit',async()=>{
   const {nearHillstate,towers,point,places}=await rules;
   for(const [i,place] of places.entries())assert.equal(nearHillstate(point(place.angle)),i===3);

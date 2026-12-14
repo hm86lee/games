@@ -4,6 +4,8 @@ const {createPreview}=require('./preview.cjs');
 const {once}=require('node:events');
 const {mkdirSync}=require('node:fs');
 const base='https://hm86lee.github.io/games/';
+const {customize,visitSpaces}=require('./lake-spaces.cjs');
+const spaces=process.argv.includes('--spaces');
 const social=process.argv.includes('--social');
 const switching=process.argv.includes('--switch');
 const preview=process.argv.includes('--preview');
@@ -40,6 +42,7 @@ const preview=process.argv.includes('--preview');
       });
       await page.goto(base+'games/gwanggyo-lake/index.html');
       await page.waitForSelector('#nickname');
+      if(spaces)await customize(page,mobile);
       expect(events).toHaveLength(0);
       return {page,events,context};
     }
@@ -67,6 +70,12 @@ const preview=process.argv.includes('--preview');
     await checkNames(a,b);
     console.log('Two independent sessions joined room 3.');
     await shot(a,'together');await shot(b,'touch');
+    if(spaces){
+      await visitSpaces(Object.assign(a.page,{events:a.events}),Object.assign(b.page,{events:b.events}));
+      expect(errors).toEqual([]);
+      console.log('Shared spaces and styles verified',preview?'with local release':'on Pages');
+      return;
+    }
     if(process.argv.includes('--games')){
       await checkGames(a,b,shot);
       expect(errors).toEqual([]);

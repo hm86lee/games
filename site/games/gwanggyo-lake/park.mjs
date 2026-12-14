@@ -2,6 +2,7 @@ import * as T from '../school-days/vendor/three.module.min.js';
 import { deck, point, places, towers } from './walk.mjs';
 
 const tau=2*Math.PI;
+export const meadow=1.76;
 const up=new T.Vector3(0,1,0);
 export function texture(w,h,draw) {
   const canvas=document.createElement('canvas');
@@ -245,12 +246,14 @@ export function park(scene) {
   }
   for(let i=0;i<60;i++){
     const a=(i+.4)*tau/60,{x,z}=point(a,35.9+rand()*.87);
-    if(a>1.87 && a<2.98 || a>3.51&&a<4.27)continue;
+    if(Math.abs(a-meadow)<.135||a>1.87 && a<2.98 || a>3.51&&a<4.27)continue;
     const willow=Math.abs(a-Math.PI)<.17;
     tree(willow?x*1.055:x,willow?z*1.055:z,1.05+rand()*.47,willow);
   }
   for(let i=0;i<500;i++){
-    const a=rand()*tau,{x,z}=point(a,35.3+rand()*1.42);
+    const a=rand()*tau;
+    if(Math.abs(a-meadow)<.113)continue;
+    const {x,z}=point(a,35.3+rand()*1.42);
     blob(pick([0x315e54,0x518351,0x89a552]),x,.91,z,1,rand()*.72+.25,.82,a);
     if(i%2)for(let j=0;j<5;j++)
       blob(pick([0xfbb257,0xff9976,0xffe3c2]),x+rand()-.5,1.32+rand()*.19,z+rand()-.5,.087,.094,.09,a);
@@ -265,6 +268,7 @@ export function park(scene) {
   }
   for(let i=0;i<26;i++){
     const a=(i+.5)*tau/26,{x,z}=point(a,34.65);
+    if(Math.abs(a-meadow)<.11)continue;
     box(0x29343e,x,2.45,z,.104,3.34,.104);
     box(0x302e3b,x,4.46,z,.48,.08,.48);
     const light=new T.Mesh(cube,lightMat);

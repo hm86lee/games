@@ -143,5 +143,5 @@ export function homePlay(view,$,sound,notice,goInside,svg){
     if(h.active)(next.hidden?end:next).click();
     else choices.firstElementChild?.click();
   }
-  return {refresh,finish,tick,enter,prefs};
+  return {refresh,finish,tick,enter,prefs,save};
 }

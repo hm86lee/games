@@ -1,3 +1,5 @@
+import {wildlifeNames} from './wildlife.mjs';
+import {dressUp,space,fieldWidth,fieldDepth} from './profile.mjs';
 import {partners} from './partners.mjs';
 import {nickname,suggestion} from './nickname.mjs';
 import {WALK} from './duet.mjs';
@@ -9,7 +11,7 @@ import {HIDE,SOAP,BOAT,siteFor} from './outings.mjs';
 import {together,coats} from './together.mjs';
 import {key,readState,wind,pullGesture,angle,delta,nearby,nearHillstate,point,places,move,nextStep,clamp} from './walk.mjs';
 import {entry,rooms,roomAt,routeInside,stepInside} from './plan.mjs';
-import {homePlay,roomHint} from './home-play.mjs';
+import {homePlay,roomHint,outfits} from './home-play.mjs';
 
 const $=id=>document.getElementById(id);
 const icons={
@@ -64,10 +66,14 @@ function notice(text,ms=3400){
   if(text)noticeTimer=setTimeout(()=>$('notice').hidden=true,ms);
 }
 function hud(){
-  $('visit').hidden=!!view.home||!!view.dest||!nearHillstate(view.p);
+  $('visit').hidden=!!space(view)||!!view.dest||!nearHillstate(view.p);
   const stop=nearby(view.p);
-  $('outings').hidden=!!(view.home||view.dest||view.seated||stop<0||stop>1);
+  $('outings').hidden=!!(space(view)||view.dest||view.seated||stop<0||stop>1);
   $('outings').dataset.site=String(stop);
+  $('watch').hidden=!!(space(view)||view.dest||view.seated||stop<0);
+  $('watch').textContent=view.watch!=null?'산책으로':wildlifeNames[stop]+' 보기';
+  $('watch').setAttribute('aria-pressed',view.watch!=null);
+  if(view.yard){$('place').textContent='운동장';return;}
   if(view.home){
     $('place').textContent=roomAt(view.home.p);
     return;
@@ -82,7 +88,8 @@ function hud(){
   lastPlace=site;
 }
 function halt(){
-  held.clear();drag=null;
+  held.clear();drag=null;view.watch=null;
+  if(view.yard)view.yard.goal=null;
   if(view.home){
     view.home.route=[];
     if(view.home.pending){view.home.pending=null;play.refresh();}
@@ -91,6 +98,13 @@ function halt(){
   autoTurn=false;
   hud();
 }
+$('watch').onclick=()=>{
+  const watching=view.watch!=null;
+  if(duo.busy||view.selected||$('watch').hidden)return;
+  halt();
+  if(!watching)view.watch=nearby(view.p);
+  view.changed=true;notice('');hud();canvas.focus();
+};
 function close(){
   clearInterval(melody);melody=null;
   $('auto').setAttribute('aria-pressed','false');
@@ -151,7 +165,7 @@ function map(){
     b.setAttribute('aria-current',current);
     b.querySelector('small').textContent=view.partner?'제안':current?'여기':'걸어가기';
   });
-  $('mapHint').textContent=view.partner?'금색 테두리가 동반자예요. 수락하면 함께 출발해요.':'전망 데크에서 숨바꼭질·보트·도시락, 학교 앞에서 왕비눗방울을 즐겨요.';
+  $('mapHint').textContent=view.partner?'금색 테두리가 동반자예요. 수락하면 함께 출발해요.':'2번 학교 앞에서 운동장으로, 4번 수변길에서 솜이네 집으로 갈 수 있어요.';
   open('atlas','산책 지도');
 }
 $('map').onclick=map;
@@ -162,29 +176,55 @@ function zoomHome(closeUp){
   $('zoom').innerHTML=closeUp?svg('fit')+'집 전체 보기':svg('zoom')+'가까이 보기';
   canvas.focus();
 }
+function updateLocation(){
+  const away=!!space(view);
+  for(const id of ['lamp','action','parkHelp'])$(id).hidden=away;
+  $('friends').disabled=away;
+  $('friends').title=away?'같은 공간에 있는 사람':'산책방 바꾸기 (P)';
+  $('houseHelp').hidden=!view.home;
+  $('yardHelp').hidden=$('yardView').hidden=$('fromYard').hidden=!view.yard;
+  $('map').hidden=!!view.yard;
+  $('location').textContent=view.home?'솜이네 집':view.yard?'호수초등학교':'광교호수공원';
+  $('map').ariaLabel=view.home?'방 찾아가기':'산책 지도';
+  $('map').title=$('map').ariaLabel+' (M)';
+  canvas.ariaLabel=view.home?'솜이네 집. 바닥을 누르거나 방향키로 걸어요. M으로 방을 골라요.':
+    view.yard?'호수초등학교 운동장. 바닥을 누르거나 방향키로 달려요. Esc로 돌아가요.':parkLabel;
+  view.changed=true;
+  hud();canvas.focus();
+  lastStatus='';
+  view.party.changeSpace();
+}
+function yard(inside){
+  if(inside===!!view.yard||inside&&(nearby(view.p)!==1||view.dest||duo.busy||view.selected))return;
+  halt();
+  $('yardView').textContent='전체 보기';
+  const slot=view.party.self-1;
+  view.yard=inside?{p:{x:(slot%4-.5)*1.19,z:3.5-1.3*Math.floor(slot/4)},face:0}:null;
+  notice(inside?'트랙을 눌러 달려 봐요. 친구에게 손도 흔들어 보세요!':'');
+  updateLocation();
+}
+$('yardView').onclick=()=>{
+  view.yard.overview=!view.yard.overview;
+  $('yardView').textContent=view.yard.overview?'가까이 보기':'전체 보기';
+  canvas.focus();
+};
+$('toYard').onclick=()=>yard(true);
+$('fromYard').onclick=()=>yard(false);
 function visit(inside){
   if(inside===!!view.home||inside&&(!nearHillstate(view.p)||view.dest||duo.busy||view.selected))return;
   halt();
   if(inside){
-    view.home={p:{...entry},face:1.15,route:[],prefs:play.prefs,petals:0};
-    view.party.pause();
+    const slot=view.party.self-1;
+    const p={x:slot%2?.61:1.49,z:entry.z-.78*Math.floor(slot/2)};
+    view.home={p,face:.48,route:[],prefs:play.prefs,petals:0};
     zoomHome(false);
     sound.tone(784,.48);sound.tone(587,.6,.19);
   }else{
     view.home=null;
   }
-  for(const id of ['lamp','action','parkHelp','nametags'])$(id).hidden=inside;
-  document.querySelector('.company').hidden=inside;
-  $('houseHelp').hidden=!inside;
   play.refresh();
-  $('location').textContent=inside?'솜이네 집':'광교호수공원';
-  $('map').ariaLabel=inside?'방 찾아가기':'산책 지도';
-  $('map').title=$('map').ariaLabel+' (M)';
-  canvas.ariaLabel=inside?'솜이네 집. 바닥을 누르거나 방향키로 걸어요. M으로 방을 골라요.':parkLabel;
-  view.changed=true;
   notice(inside?'가구를 눌러 놀거나 지도에서 방을 골라요!':'',3000);
-  hud();canvas.focus();
-  if(!inside)view.party.resume();
+  updateLocation();
 }
 $('visit').onclick=()=>visit(true);
 $('backToLake').onclick=()=>visit(false);
@@ -192,6 +232,7 @@ $('zoom').onclick=()=>zoomHome(!view.home.closeUp);
 function goInside(goal,station){
   halt();canvas.focus();
   const home=view.home;
+  social.dismiss();
   home.active=null;
   home.route=goal?routeInside(home.p,goal):[];
   home.pending=home.route.length?station:null;
@@ -221,8 +262,7 @@ function companionsOnMap(){
   }
   $('friendsMap').replaceChildren(...dots);
 }
-// The park opens only after the server has accepted a walker. While visiting
-// the apartment the room is intentionally paused until the player returns.
+// A disconnected visitor may finish an indoor activity before rejoining the lake.
 function showEntry(phase,room){
   if(panel.open)close();
   halt();notice('');
@@ -258,7 +298,7 @@ new ResizeObserver(frameWelcome).observe(welcome);
 window.addEventListener('resize',frameWelcome);
 let lastStatus='';
 function company({phase,room,self,peers}){
-  if(!scene||view.home){lastStatus='';return;}
+  if(!scene)return;
   social.refresh();
   if(view.mode==='atlas')companionsOnMap();
   if(!view.seated&&$('action').dataset.seated==='true')hud();
@@ -269,6 +309,11 @@ function company({phase,room,self,peers}){
   lastStatus=signature;
   $('friends').dataset.phase=phase;
   if(phase!=='live'){
+    $('hello').hidden=true;
+    if(space(view)){
+      $('presence').textContent=room?'연결 대기 중':'연결 끊김';
+      return;
+    }
     $('presence').textContent='';
     showEntry(phase,room);
     return;
@@ -308,9 +353,13 @@ view.party=together(view,company,notice,msg=>{
 });
 const duo=partners(view,halt,notice,sound,close,()=>scene.capture(view,save,remember));
 const social=socialUI(view,halt,notice,sound,duo);
+const saveProfile=dressUp(view,play,outfits,$,frameWelcome);
 view.outfit=()=>play.prefs.outfit;
 view.outings=playUI(view,halt,duo,sound,()=>$('photo').click());
-welcome.oncancel=e=>e.preventDefault();
+welcome.oncancel=e=>{
+  e.preventDefault();
+  if(!$('wardrobe').hidden)$('doneStyle').click();
+};
 $('friends').onclick=()=>open('together','함께 걷기');
 nick.onfocus=()=>nick.select();
 nick.oninput=()=>{
@@ -331,6 +380,7 @@ $('naming').onsubmit=e=>{
     $('nickError').hidden=false;
     nick.setAttribute('aria-invalid','true');nick.focus();return;
   }
+  if(!saveProfile())return;
   nick.value=name;
   view.quiet=$('quiet').checked=$('startQuiet').checked;
   view.party.join(Number(startRoom.value),name);
@@ -345,7 +395,7 @@ $('leave').onclick=()=>{
   view.party.stop();
 };
 function greet(){
-  if(view.pair||!view.party.wave())return;
+  if(view.pair||view.home?.active?.kind==='toilet'||!view.party.wave())return;
   scene.greet();
   notice('손을 흔들었어요!',1800);
 }
@@ -498,10 +548,10 @@ function remember(blob){
 $('photo').onclick=()=>scene.capture(view,save,blob=>{
   if(!blob){notice('사진을 만들지 못했어요.');return;}
   const a=document.createElement('a');
-  a.download=(view.home?'솜이네-집-':'광교호수공원-')+Date.now()+'.png';
+  a.download=(view.home?'솜이네-집-':view.yard?'호수초등학교-':'광교호수공원-')+Date.now()+'.png';
   a.href=URL.createObjectURL(blob);a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-  notice(view.home?'솜이네 집 사진을 만들었어요.':'노을 사진을 만들었어요.');
+  notice('사진을 만들었어요.');
 });
 
 const arrows=['arrowright','arrowleft','arrowup','arrowdown'];
@@ -515,6 +565,19 @@ window.addEventListener('keydown',e=>{
     return;
   }
   if(!scene)return;
+  if(space(view)){
+    if(k==='escape'&&view.selected){social.dismiss();return;}
+    if(!e.repeat&&k==='h')greet();
+    if(!e.repeat&&k==='f')social.cycle();
+    if([...arrows,'w','a','s','d'].includes(k))social.dismiss();
+  }
+  if(view.yard){
+    if(k==='escape')yard(false);
+    if([...arrows,'w','a','s','d'].includes(k)){
+      e.preventDefault();view.yard.goal=null;held.add(k);notice('');
+    }
+    return;
+  }
   if(view.home){
     if(k==='enter'&&e.target.closest('button,a'))return;
     if([...arrows,'w','a','s','d'].includes(k)){
@@ -537,13 +600,14 @@ window.addEventListener('keydown',e=>{
     e.preventDefault();
     if(!['q','e'].includes(k)){
       duo.stop(true);social.dismiss();
-      if(view.dest){view.dest=null;hud();}
+      if(view.dest||view.watch!=null){view.dest=null;view.watch=null;hud();}
       if(view.seated)stand();
     }
     autoTurn=false;
     held.add(k);notice('');
   }else if(!e.repeat){
-    if(k==='v')visit(true);
+    if(k==='n')$('watch').click();
+    if(k==='v')nearby(view.p)===1?yard(true):visit(true);
     if(k==='f')social.cycle();
     if(k==='m')map();
     if(k==='l')lantern();
@@ -560,6 +624,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 canvas.onpointerdown=e=>{
   if(!e.isPrimary||e.button!==0)return;
+  if(view.watch!=null){halt();return;}
   canvas.setPointerCapture(e.pointerId);
   drag={x:e.clientX,y:e.clientY,yaw:view.yaw,pitch:view.pitch,moved:false};
 };
@@ -568,7 +633,7 @@ canvas.onpointermove=e=>{
   const x=e.clientX-drag.x,y=e.clientY-drag.y;
   if(!drag.moved&&Math.hypot(x,y)<6)return;
   drag.moved=true;autoTurn=false;
-  if(view.home)return;
+  if(space(view))return;
   view.yaw=drag.yaw-x*.007;
   view.pitch=clamp(drag.pitch-y*.004,-.055,.76);
   view.changed=true;
@@ -576,6 +641,13 @@ canvas.onpointermove=e=>{
 canvas.onpointercancel=()=>{drag=null;};
 canvas.onpointerup=e=>{
   if(drag&&e.isPrimary&&!drag.moved){
+    if(space(view)){
+      drag=null;social.dismiss();
+      if(view.yard){
+        view.yard.goal=scene.floor(e.clientX,e.clientY);
+        notice('');canvas.focus();return;
+      }
+    }
     if(view.home){
       drag=null;
       if(view.home.active)return;
@@ -599,6 +671,7 @@ canvas.onpointerup=e=>{
   drag=null;
 };
 canvas.onwheel=e=>{
+  if(view.yard)return;
   if(view.home){if(!view.home.active)zoomHome(e.deltaY<0);return;}
   view.zoom=clamp(view.zoom+e.deltaY*.004,3.1,6.45);view.changed=true;
 };
@@ -624,6 +697,19 @@ function updateHome(dt){
   }
   play.tick(dt);
 }
+function updateYard(dt){
+  const h=view.yard,{p,goal}=h;
+  const x=goal?goal.x-p.x:down('d','arrowright')-down('a','arrowleft');
+  const z=goal?goal.z-p.z:down('s','arrowdown')-down('w','arrowup');
+  const length=Math.hypot(x,z),step=dt*5.5;
+  const speed=length?Math.min(1,step/length):0;
+  const nx=clamp(p.x+x*speed,-fieldWidth,fieldWidth);
+  const nz=clamp(p.z+z*speed,-fieldDepth,fieldDepth);
+  view.walking=Math.hypot(nx-p.x,nz-p.z)>.0001;
+  if(view.walking)h.face+=delta(h.face,Math.atan2(nx-p.x,nz-p.z))*Math.min(1,dt*18);
+  h.p={x:nx,z:nz};
+  if(goal&&length<=step)h.goal=null;
+}
 function update(dt){
   if(view.intro||view.game)return;
   if(view.pair){
@@ -633,6 +719,7 @@ function update(dt){
   }
   if(panel.open||document.hidden)return;
   if(view.home){updateHome(dt);return;}
+  if(view.yard){updateYard(dt);return;}
   const rotate=down('q')-down('e');
   if(rotate){view.yaw+=rotate*dt*1.96;view.changed=true;}
   const p=view.p;
@@ -676,7 +763,7 @@ function frame(now){
   const dt=clamp((now-(stamp??now))/1000,0,.08);
   stamp=now;
   social.tick(dt);update(dt);view.outings.tick();
-  if(!view.home)view.party.publish(now);
+  view.party.publish(now);
   scene.draw(dt,view,save);view.changed=false;
   requestAnimationFrame(frame);
 }
@@ -691,7 +778,7 @@ function error(e){
   $('loading').querySelector('div').hidden=false;
 }
 canvas.addEventListener('webglcontextlost',error);
-makeScene(canvas,play.prefs).then(s=>{
+makeScene(canvas).then(s=>{
   scene=s;hud();soundUI();
   $('loading').hidden=true;
   showEntry('entry',0);

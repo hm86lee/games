@@ -2,11 +2,17 @@ import * as T from '../school-days/vendor/three.module.min.js';
 
 // The same horizon is used for both direct and reflected views.
 export function sky(scene) {
+  const uniforms={
+    horizon:{value:new T.Color()},skyColor:{value:new T.Color()},zenith:{value:new T.Color()},
+    stars:{value:0},altitude:{value:0}
+  };
   const dome=new T.Mesh(new T.SphereGeometry(260,32,24),new T.ShaderMaterial({
-    side:T.BackSide,depthWrite:false,
+    uniforms,side:T.BackSide,depthWrite:false,
     vertexShader:`varying vec3 dir;
     void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec3 dir;
+    uniform vec3 horizon,skyColor,zenith;
+    uniform float stars,altitude;
     float noise(vec2 p){
       vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
       vec4 a=fract(sin(dot(i,vec2(123.4,267.1))+vec4(0.,123.4,267.1,390.5))*4396.);
@@ -15,16 +21,18 @@ export function sky(scene) {
     void main(){
       vec3 d=normalize(dir);
       float h=max(d.y,0.);
-      float sun=length(d-normalize(vec3(-.135,.111,-1.)));
-      vec3 c=mix(vec3(1.,.56,.29),vec3(.99,.245,.235),smoothstep(.025,.24,h));
-      c=mix(c,vec3(.155,.167,.475),smoothstep(.145,.55,h));
-      c=mix(c,vec3(.028,.066,.218),smoothstep(.5,1.,h));
+      float sun=length(d-normalize(vec3(-.135,altitude,-1.)));
+      vec3 c=mix(horizon,skyColor,smoothstep(.025,.24,h));
+      c=mix(c,zenith,smoothstep(.145,.63,h));
       vec2 uv=vec2(d.x*.8+d.z*.35,d.y*6.)*8.;
       float cloud=noise(uv)*.57+noise(uv*2.2)*.27+noise(uv*5.1)*.16;
-      c=mix(c,vec3(1.,.59,.415),smoothstep(.54,.78,cloud)*smoothstep(.08,.3,h)*.43);
-      c+=vec3(.65,.33,.087)*exp(-sun*6.);
-      c+=vec3(.55,.37,.145)*exp(-sun*25.);
-      c=mix(c,vec3(1.,.96,.68),1.-smoothstep(.028,.030,sun));
+      c=mix(c,mix(horizon,vec3(1.),.28)*(1.-.75*stars),smoothstep(.54,.78,cloud)*smoothstep(.08,.3,h)*.43);
+      vec2 cell=vec2(atan(d.z,d.x),asin(d.y))*95.;
+      float spark=fract(sin(dot(floor(cell),vec2(53.7,17.4)))*4337.);
+      c+=stars*step(.971,spark)*(1.-smoothstep(.01,.145,length(fract(cell)-.5)))*smoothstep(.025,.2,h);
+      vec3 glow=mix(vec3(.65,.33,.087),vec3(.13,.16,.32),stars);
+      c+=glow*(exp(-sun*6.)+exp(-sun*25.));
+      c=mix(c,mix(vec3(1.,.96,.68),vec3(.84,.95,1.),stars),1.-smoothstep(.028,.030,sun));
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }`
@@ -32,6 +40,18 @@ export function sky(scene) {
   dome.renderOrder=-10;
   scene.add(dome);
   return dome;
+}
+
+export function lightSky(scene,dome,sun,ambient,period){
+  const u=dome.material.uniforms;
+  u.horizon.value.setHex(period.horizon);
+  u.skyColor.value.setHex(period.sky);
+  u.zenith.value.setHex(period.top);
+  u.stars.value=period.stars;u.altitude.value=period.alt;
+  sun.color.setHex(period.light);sun.intensity=period.power;
+  ambient.color.setHex(period.stars===1?0xd0dfff:0xfff6ed);
+  ambient.intensity=1.82-.29*period.stars;
+  scene.fog?.color.setHex(period.horizon);
 }
 
 // Mirror the scenery in a small render target. The ribbon runs from the towers

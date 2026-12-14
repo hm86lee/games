@@ -16,16 +16,17 @@ export function socialUI(view,halt,notice,sound,duo){
   const party=view.party;
   const peers=()=>[...party.peers.values()];
   const find=sid=>peers().find(p=>p.sid===sid);
-  const distance=p=>Math.hypot(view.p.x-p.x,view.p.z-p.z);
-  const sorted=()=>peers().filter(p=>p.social).sort((a,b)=>distance(a)-distance(b));
+  const here=()=>view.home||view.yard||view;
+  const distance=p=>Math.hypot(here().p.x-p.x,here().p.z-p.z);
+  const sorted=()=>peers().filter(p=>p.social&&!p.private).sort((a,b)=>distance(a)-distance(b));
   let selected,reply,replyUntil=0,lastHint='';
   function dismiss(){
     selected=view.selected=null;
     $('social').hidden=true;
   }
   function select(p=sorted()[0]){
-    if(!p?.social||view.mode||duo.busy)return;
-    $('more').textContent='함께 놀기';
+    if(!p?.social||p.private||view.mode||duo.busy||view.home?.active)return;
+    $('more').textContent='함께 놀기';$('more').hidden=here()!==view;
     halt();notice('');
     selected=view.selected=p;
     $('social').hidden=false;
@@ -40,7 +41,7 @@ export function socialUI(view,halt,notice,sound,duo){
     select(list[(list.indexOf(selected)+1)%list.length]);
   }
   function refresh(){
-    if(selected&&find(selected.sid)!==selected)dismiss();
+    if(selected&&(selected.private||find(selected.sid)!==selected))dismiss();
     if(!selected)return;
     $('switch').textContent=label(selected);
     const far=distance(selected)>5;
@@ -65,7 +66,7 @@ export function socialUI(view,halt,notice,sound,duo){
   $('switch').onclick=cycle;
   $('near').onclick=()=>{
     const first=sorted()[0];
-    if(first&&distance(first)>5)$('map').click();
+    if(first&&distance(first)>5&&!view.yard)$('map').click();
     else select(first);
   };
   $('hideFriend').onclick=()=>{
@@ -100,16 +101,17 @@ export function socialUI(view,halt,notice,sound,duo){
   }
   function tick(dt){
     duo.tick(dt);
-    if(view.mode)dismiss();
+    if(view.mode||view.home?.active)dismiss();
     if(selected&&!view.seated){
-      const target=Math.atan2(selected.x-view.p.x,selected.z-view.p.z);
-      const gap=delta(view.face,target);
-      view.face+=gap*(view.reduced?1:1-Math.exp(-dt*10));
+      const origin=here();
+      const target=Math.atan2(selected.x-origin.p.x,selected.z-origin.p.z);
+      const gap=delta(origin.face,target);
+      origin.face+=gap*(view.reduced?1:1-Math.exp(-dt*10));
     }
-    if(reply&&(reply.hidden||party.now()>replyUntil||find(reply.sid)!==reply||distance(reply)>5))reply=null;
+    if(reply&&(reply.private||view.home?.active||reply.hidden||party.now()>replyUntil||find(reply.sid)!==reply||distance(reply)>5))reply=null;
     $('reply').hidden=!reply;
-    const first=!duo.busy&&party.self&&!selected&&!view.mode&&!view.dest&&sorted()[0];
-    const hint=first?label(first)+(distance(first)<=5?' · 인사하기':' · 지도 보기'):'';
+    const first=!duo.busy&&party.self&&!selected&&!view.mode&&!view.home?.active&&!view.dest&&sorted()[0];
+    const hint=first?label(first)+(distance(first)<=5?' · 인사하기':view.yard?' · 다가가기':' · 지도 보기'):'';
     if(lastHint!==hint){
       $('near').hidden=!hint;$('near').textContent=hint;lastHint=hint;
     }

@@ -12,7 +12,7 @@ export function nameTags(){
   }
   function draw(view,camera,local,guests){
     const {self,peers}=view.party;
-    if(!self||view.mode==='reflection'||view.mode==='leaves'){
+    if(!self||view.watch!=null||view.home?.active?.kind==='toilet'||view.mode==='reflection'||view.mode==='leaves'){
       if(tags.size)clear();
       return;
     }
@@ -22,7 +22,7 @@ export function nameTags(){
       const {actor,avatar,badge,pin,headroom}=model;
       if(!actor.visible||actor.position.distanceTo(local.actor.position)>18)return;
       point.copy(actor.position);
-      point.y+=Math.max(1.89+avatar.position.y+headroom,badge.visible?badge.position.y+.35:0);
+      point.y+=actor.scale.y*Math.max(1.89+avatar.position.y+headroom,badge.visible?badge.position.y+.35:0);
       point.project(camera);
       if(Math.abs(point.x)>1||Math.abs(point.y)>1||Math.abs(point.z)>1)return;
       if(pin)pin.visible=false;
@@ -35,6 +35,7 @@ export function nameTags(){
         tag.style.setProperty('--coat',mine?'#ffcb51':coats[id-1]);
         layer.append(tag);tags.set(id,tag);
       }
+      if(tag.dataset.style!==model.style)tag.dataset.style=model.style;
       let name=mine?view.nick||'나':label(person);
       if(mine&&view.duplicate)name+=' · '+self;
       if(tag.textContent!==name)tag.textContent=name;
