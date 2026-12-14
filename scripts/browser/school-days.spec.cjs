@@ -737,8 +737,10 @@ test.describe('320px free exploration touch controls', () => {
 const lunchDetours = {
   seasonalCard: { doorX: -3, edge: 1, room: '급식실', approach: [['right', 590], ['down', 390]],
     name: '제철 채소 카드', action: '채소 카드 읽기', point: [2.67, 1.15, -2.268], player: { x: 2.24, z: -1.96 } },
-  libraryShelf: { doorX: 0, edge: -1, room: '도서관', approach: [['up', 1460], ['left', 710]],
-    name: '책 추천 카드', action: '추천 카드 읽기', point: [-2.28, 0.85, -2.46], player: { x: -2.7, z: -2.1 } },
+  // Stand slightly left of the card so the center stays occluded and the right tap clears
+  // Mong's silhouette even when the 320px viewport uses a half-resolution backing store.
+  libraryShelf: { doorX: 0, edge: -1, room: '도서관', approach: [['up', 1460], ['left', 752]],
+    name: '책 추천 카드', action: '추천 카드 읽기', point: [-2.28, 0.85, -2.46], player: { x: -2.86, z: -2.1 } },
   washPictures: { doorX: 4, edge: -1, room: '화장실', approach: [['up', 550], ['left', 565]],
     name: '손 씻기 그림판', action: '손 씻기 그림 보기', point: [-2.71, 1.15, 0.222], player: { x: -2.15, z: 0.85 } },
 };
