@@ -36,6 +36,17 @@ nav{gap:4px}
 #rooms button:hover{border-color:#ffd693}
 #leave{width:100%;margin-top:12px;background:#ffffff18;font-size:14px}
 #companyStatus:empty{display:none}
+#naming label{min-height:28px;font-weight:bold;color:var(--honey)}
+.nameField{display:flex;align-items:center;gap:7px;margin:4px 0 9px}
+#nickname{width:100%;min-width:0;height:46px;padding:0 12px;user-select:text;border-radius:14px;border:1px solid #fff5;background:#0c172992;color:#fffaf0;font:inherit;font-weight:bold}
+#another{background:#ffffff14;color:#ffda96}
+#nickHint,#nickError{text-align:left;line-height:1.45;font-size:12px}
+#nickError{color:#ffb799}
+#enterFirst{width:100%;margin-top:16px}
+#nametags{pointer-events:none;position:fixed;inset:0;overflow:hidden}
+#nametags span{position:absolute;left:0;top:0;display:flex;align-items:center;gap:5px;border-radius:18px;padding:4px 9px;background:#172238e8;border:1px solid #fff5;box-shadow:0 2px 8px #20183142;font-weight:700;color:#fff9e9;font-size:clamp(12px,1.2vw,14px);white-space:nowrap;line-height:1.2}
+#nametags span::before{content:"";height:8px;width:8px;flex:none;border-radius:50%;background:var(--coat)}
+#nametags [data-self=true]{color:#ffe4a2;border-color:#ffdb88bf}
 #notice,#together{word-break:keep-all}
 #together small{font-size:12px;color:#ffdbac}
 #friendsMap{pointer-events:none}

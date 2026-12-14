@@ -1,0 +1,63 @@
+import * as T from '../school-days/vendor/three.module.min.js';
+import {clamp} from './walk.mjs';
+import {coats,label} from './together.mjs';
+
+// Project the same interpolated 3D positions as the renderer. DOM text stays
+// legible on narrow displays and is never part of the saved canvas or mirror.
+export function nameTags(){
+  const layer=document.getElementById('nametags');
+  const point=new T.Vector3(),tags=new Map();
+  function clear(){
+    tags.clear();layer.replaceChildren();
+  }
+  function draw(view,camera,local,guests){
+    const {self,peers}=view.party;
+    if(!self||view.mode==='reflection'||view.mode==='leaves'){
+      if(tags.size)clear();
+      return;
+    }
+    const width=layer.clientWidth,height=layer.clientHeight;
+    const visible=new Set(),rows=[];
+    function place(person,model,mine){
+      const {actor,avatar,badge,pin}=model;
+      if(!actor.visible||actor.position.distanceTo(local.actor.position)>18)return;
+      point.copy(actor.position);
+      point.y+=Math.max(1.89+avatar.position.y,badge.visible?2.55:0);
+      point.project(camera);
+      if(Math.abs(point.x)>1||Math.abs(point.y)>1||Math.abs(point.z)>1)return;
+      if(pin)pin.visible=false;
+      const id=mine?self:person.id;
+      visible.add(id);
+      let tag=tags.get(id);
+      if(!tag){
+        tag=document.createElement('span');
+        tag.dataset.self=String(mine);
+        tag.style.setProperty('--coat',mine?'#ffcb51':coats[id-1]);
+        layer.append(tag);tags.set(id,tag);
+      }
+      let name=mine?view.nick||'나':label(person);
+      if(mine&&view.duplicate)name+=' · '+self;
+      if(tag.textContent!==name)tag.textContent=name;
+      rows.push({tag,x:(point.x+1)*width/2,y:(1-point.y)*height/2});
+    }
+    place(view,local,true);
+    for(const [id,peer] of peers){
+      const guest=guests.get(id);
+      if(guest?.peer===peer)place(peer,guest,false);
+    }
+    for(const [id,tag] of tags)if(!visible.has(id)){tag.remove();tags.delete(id);}
+    // Stack overlapping labels above each other, with a small edge inset.
+    const placed=[];
+    for(const row of rows.sort((a,b)=>b.y-a.y)){
+      const w=row.tag.offsetWidth,h=row.tag.offsetHeight;
+      const x=clamp(row.x-w/2,4,width-w-4);
+      let y=row.y-h;
+      for(const rect of placed){
+        if(x<rect.right+4&&x+w>rect.left-4&&y<rect.bottom+3&&y+h>rect.top-3)y=rect.top-h-3;
+      }
+      placed.push({left:x,right:x+w,top:y,bottom:y+h});
+      row.tag.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px)';
+    }
+  }
+  return draw;
+}

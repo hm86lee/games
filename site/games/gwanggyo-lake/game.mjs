@@ -1,4 +1,5 @@
 import {partners} from './partners.mjs';
+import {nickname,suggestion} from './nickname.mjs';
 import {WALK} from './duet.mjs';
 import {socialUI} from './social.mjs';
 import {makeScene} from './scene.mjs';
@@ -153,7 +154,8 @@ function company({phase,room,self,peers}){
   $('friends').dataset.phase=phase;
   $('soloStatus').hidden=$('quickJoin').hidden=phase!=='solo';
   $('presence').textContent=text;
-  $('companyStatus').textContent=live?text+' · 나는 노란 비옷이에요.':room?room+'번 호수 · '+text:'';
+  $('companyStatus').textContent=live?text+' · '+view.nick+' (나)':room?room+'번 호수 · '+text:'';
+  $('naming').hidden=!!room;
   $('hello').hidden=!live;
   $('leave').hidden=!room;
   Array.from($('rooms').children).forEach((b,i)=>b.setAttribute('aria-current',room===i+1));
@@ -181,20 +183,49 @@ view.party=together(view,company,notice,msg=>{
 });
 const duo=partners(view,halt,notice,sound,close,()=>scene.capture(view,save,remember));
 const social=socialUI(view,halt,notice,sound,duo);
-$('friends').onclick=()=>open('together','함께 걷기');
+const nick=$('nickname');
+function chooseRoom(first){
+  $('rooms').hidden=$('chooseHint').hidden=first;
+  $('enterFirst').hidden=!first;
+  $('nickError').hidden=true;
+  nick.removeAttribute('aria-invalid');
+  if(!nick.value)nick.value=suggestion();
+  open('together',first?'1번 호수 입장':'함께 걷기');
+}
+$('friends').onclick=()=>chooseRoom(false);
+$('quickJoin').onclick=()=>chooseRoom(true);
+nick.onfocus=()=>nick.select();
+nick.oninput=()=>{
+  $('nickError').hidden=true;
+  nick.removeAttribute('aria-invalid');
+};
+$('another').onclick=()=>{
+  const old=nick.value;
+  do{nick.value=suggestion();}while(nick.value===old);
+  nick.oninput();
+};
 function enterRoom(n){
-  view.party.join(n);
+  const name=nickname(nick.value);
+  if(!name){
+    $('nickError').hidden=false;
+    nick.setAttribute('aria-invalid','true');nick.focus();return;
+  }
+  nick.value=name;
+  close();
+  view.party.join(n,name);
   if(!navigator.onLine)notice('인터넷이 연결되면 함께 걸어요. 지금은 혼자 걸을 수 있어요.');
   canvas.focus();
 }
-$('quickJoin').onclick=()=>enterRoom(1);
+$('enterFirst').onclick=()=>enterRoom(1);
+nick.onkeydown=e=>{
+  if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();e.stopPropagation();enterRoom(1);}
+};
 Array.from($('rooms').children).forEach((b,i)=>b.onclick=()=>{
-  close();
   if(b.getAttribute('aria-current')!=='true')enterRoom(i+1);
-  else canvas.focus();
+  else{close();canvas.focus();}
 });
 $('leave').onclick=()=>{
-  close();view.party.stop();notice('혼자 산책을 이어가요.');canvas.focus();
+  close();view.party.stop();nick.value='';notice('혼자 산책을 이어가요.');canvas.focus();
 };
 function greet(){
   if(view.pair||!view.party.wave())return;

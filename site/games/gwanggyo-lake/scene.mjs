@@ -2,6 +2,7 @@ import * as T from '../school-days/vendor/three.module.min.js';
 import {GLTFLoader} from '../school-days/vendor/loaders/GLTFLoader.js';
 import {angle,deck,places,point,clamp,delta} from './walk.mjs';
 import {coats} from './together.mjs';
+import {nameTags} from './nametags.mjs';
 import {BOW,FIVE,PHOTO,DANCE,SIT,WALK} from './duet.mjs';
 import {glyphs} from './social.mjs';
 import {glow,park,shadow,texture} from './park.mjs';
@@ -190,7 +191,7 @@ function courier(scene,model,color){
       pin.scale.setScalar(wave?1.65:1);
     }
   }
-  return {actor,lamp,pose};
+  return {actor,lamp,pose,avatar,badge,pin};
 }
 
 export async function makeScene(canvas) {
@@ -214,7 +215,8 @@ export async function makeScene(canvas) {
   });
   const u=lake.uniforms,effects=evening(scene);
   const {scene:model}=await new GLTFLoader().loadAsync('./courier.glb');
-  const {actor,lamp,pose}=courier(scene,model);
+  const local=courier(scene,model),drawNames=nameTags();
+  const {actor,lamp,pose}=local;
   const guests=new Map();
   const pool=shadow(actor,2,1.6);
   pool.material.color.setHex(0xff8c18);
@@ -389,6 +391,7 @@ export async function makeScene(canvas) {
     camera.updateProjectionMatrix();
     camera.lookAt(target);
     camera.updateMatrixWorld();
+    if(dt>0)drawNames(view,camera,local,guests);
     camera.getWorldDirection(forward);
     cutoff.setFromNormalAndCoplanarPoint(forward,camera.position);
     if(mode==='leaves')cutoff.constant-=4;

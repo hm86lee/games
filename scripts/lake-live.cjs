@@ -57,14 +57,18 @@ const preview=process.argv.includes('--preview');
       return;
     }
     await a.page.keyboard.press('p');
+    await a.page.locator('#nickname').fill('노을토끼');
+    await a.page.keyboard.press('Tab');
     await a.page.keyboard.press('Tab');
     await a.page.keyboard.press('Tab');
     await a.page.keyboard.press('Tab');
     await a.page.keyboard.press('Enter');
     await count(a,3,1);
     await b.page.tap('#friends');await shot(b,'rooms');
+    await b.page.locator('#nickname').fill('물빛수달');
     await b.page.getByRole('button',{name:'3번 호수',exact:true}).tap();
     await count(b,3,2);await count(a,3,2);
+    await checkNames(a,b);
     console.log('Two independent sessions joined room 3.');
     await shot(a,'together');await shot(b,'touch');
     if(social){
@@ -110,6 +114,12 @@ const preview=process.argv.includes('--preview');
   }
 })().catch(error=>{console.error(error);process.exitCode=1;});
 
+async function checkNames(a,b){
+  for(const [client,self,other] of [[a,'노을토끼','물빛수달'],[b,'물빛수달','노을토끼']]){
+    await expect(client.page.locator('#nametags [data-self=true]')).toHaveText(self);
+    await expect(client.page.locator('#nametags [data-self=false]')).toHaveText(other);
+  }
+}
 async function switchBrowsers(a,b,shot,count){
   // Headless Chromium keeps both contexts visible. Only simulate the browser
   // visibility event. Network, worker, timers and rendering remain real.
@@ -123,9 +133,14 @@ async function switchBrowsers(a,b,shot,count){
   for(const client of [a,b])await expect(client.page.locator('#soloStatus')).toBeVisible();
   await shot(b,'switch-entry');
   await a.page.tap('#quickJoin');
+  await a.page.locator('#nickname').fill('노을토끼');
+  await a.page.keyboard.press('Enter');
   await count(a,1,1);
   await hide(a,true);
   await b.page.tap('#quickJoin');
+  await b.page.locator('#nickname').fill('물빛수달');
+  await shot(b,'switch-nickname');
+  await b.page.tap('#enterFirst');
   await count(b,1,2);
   await b.page.waitForTimeout(27000);
   await count(b,1,2);
@@ -137,6 +152,7 @@ async function switchBrowsers(a,b,shot,count){
   await count(a,1,2);
   await shot(a,'switch-back');
   await hide(b,false);
+  await checkNames(a,b);
   await b.page.tap('#hello');
   await expect.poll(()=>a.events.some(e=>e.type==='wave')).toBe(true);
   for(const client of [a,b]){
@@ -145,7 +161,7 @@ async function switchBrowsers(a,b,shot,count){
   }
   await b.page.tap('#friends');await b.page.tap('#leave');
   await count(a,1,1);
-  console.log('One-tap join, two portrait contexts, 27 s + 18 s hidden, same sockets, wave and leave passed.');
+  console.log('Nickname entry and labels, two portrait contexts, 27 s + 18 s hidden, same sockets, wave and leave passed.');
 }
 
 async function playTogether(a,b,shot,count,choose){

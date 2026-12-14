@@ -12,6 +12,7 @@
 </head>
 <body>
   <canvas id="world" tabindex="0" aria-label="광교호수공원 산책길. 바닥을 누르거나 방향키로 걷고 드래그 또는 Q와 E로 둘러보세요."></canvas>
+  <div id="nametags" aria-label="산책자 닉네임"></div>
   <div id="loading"><span class="sun"></span><h1>광교호수공원</h1><p>호수에 노을이 내려앉고 있어요</p>
     <div hidden><button onclick="location.reload()">다시 열기</button> <a href="../../index.html">놀이터로</a></div>
   </div>
@@ -69,14 +70,24 @@
       <small id="mapHint">장소를 고르면 가까운 길로 걸어가요.</small>
     </section>
     <section id="together" hidden>
-      <p>두 화면에서 같은 번호를 눌러요.<br>방 이름 옆에 인원수가 표시돼요.</p>
+      <div id="naming">
+        <label for="nickname">내 닉네임</label>
+        <div class="nameField">
+          <input id="nickname" type="text" maxlength="8" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="nickHint nickError">
+          <button id="another" data-icon="turn" aria-label="다른 닉네임 추천" title="다른 닉네임 추천"></button>
+        </div>
+        <small id="nickHint">친구에게 보이는 별명이에요. 실명은 빼고 한글·영문으로 8자까지, 끝에 숫자 두 자리까지 쓸 수 있어요.</small>
+        <p id="nickError" role="alert" hidden>다른 별명을 입력하거나 추천을 눌러 주세요.</p>
+      </div>
+      <button id="enterFirst" class="gold" hidden>1번 호수에 들어가기</button>
+      <p id="chooseHint">친구와 같은 번호를 눌러요.</p>
       <div id="rooms">
         <button>1번 호수</button><button>2번 호수</button><button>3번 호수</button>
       </div>
       <p id="companyStatus" role="status"></p>
       <label>요청 받지 않기<input id="quiet" type="checkbox"></label>
       <button id="leave" hidden>나가서 혼자 걷기</button>
-      <small>공개 산책방은 최대 8명이에요. 게임 속 위치와 동작만 보여요. 이름이나 실제 위치는 묻지 않아요.</small>
+      <small>최대 8명이 함께하는 공개 산책방이에요. 닉네임은 이번 산책에만 사용해요.</small>
     </section>
     <section id="lantern" hidden>
       <button id="wind" aria-label="태엽 한 칸 감기">

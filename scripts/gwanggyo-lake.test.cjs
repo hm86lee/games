@@ -115,7 +115,7 @@ async function fixture(t){
   t.after(()=>{delete globalThis.WebSocketRequestResponsePair;});
   const sockets=new Set();
   const room=()=>new LakeRoom({getWebSockets:()=>[...sockets],acceptWebSocket:s=>sockets.add(s),setWebSocketAutoResponse(){}});
-  function join(x=0,z=3200){
+  function join(x=0,z=3200,nick){
     const s={
       readyState:1,log:[],
       serializeAttachment(data){this.data=structuredClone(data);},
@@ -125,11 +125,38 @@ async function fixture(t){
       close(){this.readyState=3;room().depart(this);sockets.delete(this);}
     };
     if(!room().enter(s))return null;
-    s.sid=s.data.sid;s.input('join',0);s.input(x,z,314,0);
+    s.sid=s.data.sid;s.input('join',0,...(nick===undefined?[]:[nick]));s.input(x,z,314,0);
     return s;
   }
   return {join,pass:n=>now+=n};
 }
+
+test('nicknames are session labels only, checked on join and omitted from motion updates',async t=>{
+  const {nickname}=await import('../site/games/gwanggyo-lake/nickname.mjs');
+  const {label}=await import('../site/games/gwanggyo-lake/together.mjs');
+  assert.equal(nickname(' 구름냥 '),'구름냥');
+  assert.equal(nickname('Blue7'),'Blue7');
+  for(const bad of ['','허용길이를넘긴닉네임','전화번호','12345678','hello123','<a>','a@b','a b','a\u200db','관리자','Admin',null,{}]){
+    assert.equal(nickname(bad),'');
+  }
+  const {join}=await fixture(t);
+  const first=join(0,3200,'노을별'),second=join(125,3198,'Sky99');
+  assert.equal(second.log[0].peers[0].nick,'노을별');
+  assert.equal(first.log.at(-1).nick,'Sky99');
+  second.input(129,3198,314,1);
+  assert.ok(!('nick' in first.log.at(-1)));
+  second.input('join',0,'새이름');
+  assert.equal(second.data.nick,'Sky99');
+  second.close();
+  const next=join(125,3198,'<img>');
+  assert.equal(next.data.id,2);
+  assert.equal(next.data.nick,'');
+  assert.ok(!('nick' in first.log.at(-1)));
+  const legacy=join(250,3190);
+  assert.equal(legacy.log[0].peers.find(p=>p.id===2).nick,undefined);
+  assert.equal(label({id:1,nick:'별',duplicate:true}),'별 · 1');
+  assert.equal(label({id:1,nick:'별',hidden:true}),'민트 비옷');
+});
 
 test('only the recipient can consent, competing requests, hidden, far and expired peers are rejected',async t=>{
   const {join,pass}=await fixture(t),a=join(),b=join(125),c=join(250),d=join(900,3100);

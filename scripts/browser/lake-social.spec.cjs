@@ -23,8 +23,10 @@ async function lake(browser,baseURL){
       room.enter(socket);
     });
     await page.goto(path);
-    await page.locator('#friends').click({timeout:30000});
-    await page.locator('#rooms button').first().click();
+    await page.locator(mobile?'#quickJoin':'#friends').click({timeout:30000});
+    await page.locator('#nickname').fill(mobile?'별빛수달':'Mango7');
+    if(mobile)await page.tap('#enterFirst');
+    else await page.keyboard.press('Enter');
     await expect(page.locator('#friends')).toHaveAttribute('data-phase','live');
     return Object.assign(page,{events});
   }
@@ -54,6 +56,10 @@ test.afterEach(async({browser})=>{
 test('two raincoats select by touch and F, exchange greetings and hide expressions',async({browser,baseURL})=>{
   test.setTimeout(150000);
   const {a,b,errors}=await lake(browser,baseURL);
+  for(const [page,mine,friend] of [[a,'Mango7','별빛수달'],[b,'별빛수달','Mango7']]){
+    await expect(page.locator('#nametags [data-self=true]')).toHaveText(mine);
+    await expect(page.locator('#nametags [data-self=false]')).toHaveText(friend);
+  }
   await shot(b,'before');
   await b.touchscreen.tap(50,320);
   await expect(b.locator('#social')).toBeVisible();
@@ -66,11 +72,14 @@ test('two raincoats select by touch and F, exchange greetings and hide expressio
   await expect(a.locator('#expressions button')).toHaveCount(7);
   await a.locator('#hideFriend').click();
   await expect(a.locator('#range')).toContainText('숨김');
+  await expect(a.locator('#nametags [data-self=false]')).toHaveText('산호 비옷');
   await b.locator('#near').tap();
   await b.locator('#expressions button').nth(1).tap();
   await expect.poll(()=>b.events.some(e=>e.type==='unavailable')).toBe(true);
   await b.tap('#friends');await b.tap('#leave');
   await expect(a.locator('#social')).toBeHidden();
+  await expect(a.locator('#nametags span')).toHaveCount(1);
+  await expect(b.locator('#nametags span')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

@@ -238,5 +238,15 @@
     "scope": ["site/games/gwanggyo-lake/", "scripts/browser/", "scripts/gwanggyo-lake.test.cjs", "scripts/lake-live.cjs", "docs/gwanggyo-lake.md"],
     "acceptance": ["혼자 걷기와 같은 방 입장법을 명확히 구분", "320px 터치로 한 브라우저를 15초 넘게 숨긴 뒤 다른 브라우저에서 같은 방의 두 캐릭터와 응답 확인", "복귀 시 연결 확인·복구, 방 전환과 명시적 퇴장, 오프라인 유지"],
     "evidence": "docs/gwanggyo-lake.md#모바일에서-두-브라우저로-만나기"
+  },
+  {
+    "id": "GL-111",
+    "title": "광교호수공원 · 산책방 닉네임과 캐릭터 이름표",
+    "state": "done",
+    "kind": "code",
+    "dependsOn": ["GL-110"],
+    "scope": ["site/games/gwanggyo-lake/", "workers/lake/", "scripts/", "docs/gwanggyo-lake.md", "docs/gwanggyo-social.md"],
+    "acceptance": ["1번 호수와 방 선택 화면 모두 닉네임 입력과 검증 지원", "두 화면에서 내 이름과 친구 이름이 움직이는 캐릭터를 따라 표시", "기존 클라이언트와 호환, 재접속·퇴장·중복·숨김·사진과 공개 환경 검증"],
+    "evidence": "docs/gwanggyo-lake.md#산책방-닉네임"
   }
 ]

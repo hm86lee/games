@@ -1,6 +1,6 @@
 import {actions,sample,SIT,PHOTO,WALK} from './duet.mjs';
 import {places,nearby,delta} from './walk.mjs';
-import {names} from './together.mjs';
+import {label} from './together.mjs';
 
 const $=id=>document.getElementById(id);
 export function partners(view,halt,notice,sound,close,capture){
@@ -28,7 +28,7 @@ export function partners(view,halt,notice,sound,close,capture){
       const incoming=ask.ids[1]===net.sid;
       const other=partner(ask);
       const what=ask.dest!=null?places[ask.dest].name+'까지':actions[ask.kind];
-      title.textContent=(names[other?.id-1]||'친구')+' · '+what+(incoming?' 어때요?':' 답을 기다려요');
+      title.textContent=(other?label(other):'친구')+' · '+what+(incoming?' 어때요?':' 답을 기다려요');
       if(incoming){
         button('accept','수락',()=>{halt();net.send('answer',1,ask.key);}).className='gold';
         button('decline','거절',()=>net.send('answer',0,ask.key));

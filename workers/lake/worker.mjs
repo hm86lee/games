@@ -1,5 +1,6 @@
 // All presence lives on the sockets. No database rows or user profiles.
 import {actions,begin,journey,packet,WALK,PHOTO,SIT} from '../../site/games/gwanggyo-lake/duet.mjs';
+import {nickname} from '../../site/games/gwanggyo-lake/nickname.mjs';
 
 const origin='https://hm86lee.github.io';
 const capacity=8;
@@ -36,8 +37,8 @@ function send(member,message){
 function broadcast(room,message,filter=()=>true){
   for(const member of room)if(filter(member.s))send(member,message);
 }
-function snapshot({id,p,sid,social}){
-  return {id,p,...(sid?{sid,social}:{} )};
+function snapshot({id,p,sid,social,nick},introduce=false){
+  return {id,p,...(sid?{sid,social}:{}),...(introduce&&nick?{nick}:{})};
 }
 
 function lights(room){
@@ -118,7 +119,7 @@ export class LakeRoom {
     settle(room,now);
     this.ctx.acceptWebSocket(socket);
     socket.serializeAttachment({id,sid,p:null,at:now,tokens:20,wave:0,hidden:[]});
-    socket.send(JSON.stringify({type:'hello',id,sid,now,peers:room.filter(m=>m.s.p).map(m=>snapshot(m.s))}));
+    socket.send(JSON.stringify({type:'hello',id,sid,now,peers:room.filter(m=>m.s.p).map(m=>snapshot(m.s,true))}));
     return true;
   }
   fetch(){
@@ -133,8 +134,10 @@ export class LakeRoom {
     const a=me.s,[op,value,target]=cmd;
     if(op==='join'&&!a.social&&!a.p&&a.sid&&index(value,2)){
       a.social=true;a.quiet=!!value;
+      // Older clients only supply the quiet flag. Invalid labels fall back to coat colour.
+      a.nick=nickname(cmd[2]);
       const pairs=room.filter(m=>m.s.pair?.ids[0]===m.s.sid&&m.s.pair).map(m=>m.s.pair);
-      send(me,{type:'clock',now,pairs,light:glowState(lights(room))});
+      send(me,{type:'clock',now,pairs,nick:a.nick,light:glowState(lights(room))});
       a.light=lights(room);
       return;
     }
@@ -230,8 +233,9 @@ export class LakeRoom {
           p[3]=0;
           send(me,{type:'stand',id:a.id});
         }
+        const first=!a.p;
         a.p=p;
-        broadcast(room,{type:'pose',...snapshot(a)},s=>s!==a);
+        broadcast(room,{type:'pose',...snapshot(a,first)},s=>s!==a);
       }
     }
     socket.serializeAttachment(a);

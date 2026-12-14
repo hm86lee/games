@@ -1,4 +1,4 @@
-import {coats,names} from './together.mjs';
+import {coats,label} from './together.mjs';
 import {delta} from './walk.mjs';
 
 export const moods=['손 흔들기','목례','박수','점프','하트','웃음','응원'];
@@ -12,7 +12,6 @@ export const glyphs=[
   'M12 2l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z'
 ];
 const $=id=>document.getElementById(id);
-const label=p=>names[p.id-1]+' 비옷';
 export function socialUI(view,halt,notice,sound,duo){
   const party=view.party;
   const peers=()=>[...party.peers.values()];
@@ -31,7 +30,6 @@ export function socialUI(view,halt,notice,sound,duo){
     selected=view.selected=p;
     $('social').hidden=false;
     $('switch').style.setProperty('--coat',coats[p.id-1]);
-    $('switch').textContent=label(p);
     $('expressions').hidden=false;
     $('choices').hidden=true;
     refresh();
@@ -44,6 +42,7 @@ export function socialUI(view,halt,notice,sound,duo){
   function refresh(){
     if(selected&&find(selected.sid)!==selected)dismiss();
     if(!selected)return;
+    $('switch').textContent=label(selected);
     const far=distance(selected)>5;
     duo.refresh(selected,far||selected.hidden);
     $('switch').classList.toggle('multi',sorted().length>1);

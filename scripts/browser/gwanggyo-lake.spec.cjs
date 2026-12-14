@@ -73,6 +73,11 @@ test.describe('lake at 320px',()=>{
     await page.goto(path);await ready(page);
     expect(joins).toBe(0);
     await page.tap('#friends');
+    await page.fill('#nickname','01012345');
+    await page.locator('#rooms button').first().tap();
+    await expect(page.locator('#nickError')).toBeVisible();
+    expect(joins).toBe(0);
+    await page.fill('#nickname','호수별7');
     await page.locator('#rooms button').first().tap();
     await expect(page.locator('#presence')).toHaveText('1번 호수 · 2명');
     await page.tap('#hello');
@@ -85,9 +90,11 @@ test.describe('lake at 320px',()=>{
     await connection.close({code:1011});
     await expect.poll(()=>joins,{timeout:10000}).toBe(2);
     await expect(page.locator('#presence')).toHaveText('1번 호수 · 2명');
+    await expect(page.locator('#nametags [data-self="true"]')).toHaveText('호수별7');
     await page.keyboard.press('p');
     await page.tap('#leave');
     await expect(page.locator('#presence')).toHaveText('함께 걷기');
+    await expect(page.locator('#nametags span')).toHaveCount(0);
     await page.tap('#friends');
     await page.locator('#rooms button').nth(1).tap();
     await expect(page.locator('#notice')).toContainText('가득');

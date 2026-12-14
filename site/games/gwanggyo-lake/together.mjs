@@ -1,7 +1,9 @@
+import {nickname} from './nickname.mjs';
 const endpoint='wss://lake.tiny-playground-kr.workers.dev/v1/';
 const awayLimit=3*60*1000;
 export const coats=['#53d9be','#ff886f','#8cc8ff','#c2a1ff','#eb80be','#abe074','#ffa564','#56d1ef'];
 export const names=['민트','산호','하늘','보라','분홍','연두','귤빛','바다'];
+export const label=peer=>peer.hidden||!peer.nick?names[peer.id-1]+' 비옷':peer.nick+(peer.duplicate?' · '+peer.id:'');
 const validId=id=>Number.isInteger(id)&&id>=1&&id<=coats.length;
 export function pack(view){
   const {x,z}=view.p;
@@ -12,7 +14,7 @@ export function pack(view){
 export function together(view,refresh,notice,event){
   const peers=new Map();
   let socket,room=0,self=0,phase='solo',retry,timer,ping,away,attempt=0;
-  let sid,joined,offset=0;
+  let sid,joined,offset=0,chosen='';
   const now=()=>performance.now()+offset;
   function send(...cmd){
     if(!sid||socket?.readyState!==1)return false;
@@ -34,7 +36,7 @@ export function together(view,refresh,notice,event){
     old?.close();
   }
   function stop(){
-    room=0;attempt=0;
+    room=0;attempt=0;chosen='';view.nick='';
     clear();status('solo');
   }
   function lost(){
@@ -70,11 +72,17 @@ export function together(view,refresh,notice,event){
       socket.send(payload);previous=payload;
     }
   }
-  function pose({id,p,sid,social}){
+  function pose({id,p,sid,social,nick}){
     if(!validId(id)||id===self||!Array.isArray(p)||p.length!==4||!p.every(Number.isInteger))return;
-    const peer=peers.get(id)?.sid===sid&&peers.has(id)?peers.get(id):{id,sid,social,waveUntil:0};
+    const peer=peers.get(id)?.sid===sid&&peers.has(id)?peers.get(id):{id,sid,social,nick:nickname(nick),waveUntil:0};
     Object.assign(peer,{x:p[0]/100,z:p[1]/100,face:p[2]/100,walking:p[3]===1,seated:p[3]===2});
     peers.set(id,peer);
+  }
+  function distinguish(){
+    const members=[view,...peers.values()];
+    for(const member of members){
+      member.duplicate=!!member.nick&&members.some(other=>other!==member&&other.nick===member.nick);
+    }
   }
   function receive(data){
     if(data==='pong'){if(self)scheduleCheck();return;}
@@ -82,6 +90,7 @@ export function together(view,refresh,notice,event){
     try{msg=JSON.parse(data);}catch{return;}
     if(msg?.type==='clock'){
       offset=msg.now-(performance.now()+joined)/2;
+      if('nick' in msg){view.nick=nickname(msg.nick);distinguish();}
       if(msg.light)event(msg.light);
       for(const pair of msg.pairs||[])event({type:'pair',pair});
       return;
@@ -94,12 +103,14 @@ export function together(view,refresh,notice,event){
     if(msg.type==='hello'&&!self&&Array.isArray(msg.peers)){
       clearTimeout(timer);attempt=0;self=id;
       sid=msg.sid;
+      view.nick=chosen;
       joined=performance.now();
       if(sid){
         offset=msg.now-joined;
-        send('join',Number(!!view.quiet));
+        send('join',Number(!!view.quiet),chosen);
       }
       msg.peers.forEach(pose);
+      distinguish();
       // Spread simultaneous arrivals along the deck, without moving returning walkers.
       if(view.p.x===0&&view.p.z===32&&!view.seated&&(peers.size||id>1)){
         const x=Array.from({length:8},(_,i)=>((id-1+i)%8)*1.25).find(x=>
@@ -118,14 +129,18 @@ export function together(view,refresh,notice,event){
       if(msg.type==='pose'){
         const isNew=!peers.has(id);
         pose(msg);
-        if(isNew&&peers.has(id))notice(names[id-1]+' 비옷 친구가 왔어요.');
+        if(isNew&&peers.has(id)){
+          distinguish();
+          notice(label(peers.get(id))+' 님이 왔어요.');
+        }
       }else if(msg.type==='wave'&&peers.has(id)){
         if(peers.get(id).hidden)return;
         peers.get(id).waveUntil=performance.now()+2000;
-        notice(names[id-1]+' 비옷 친구가 손을 흔들어요!');
+        notice(label(peers.get(id))+' 님이 손을 흔들어요!');
       }else if(msg.type==='leave'){
         if(msg.sid&&msg.sid!==peers.get(id)?.sid)return;
-        if(peers.delete(id))notice(names[id-1]+' 비옷 친구가 산책을 마쳤어요.');
+        const leaving=peers.get(id);
+        if(peers.delete(id)){distinguish();notice(label(leaving)+' 님이 산책을 마쳤어요.');}
       }else return;
       status('live');
     }
@@ -145,8 +160,9 @@ export function together(view,refresh,notice,event){
       else lost();
     };
   }
-  function join(n){
+  function join(n,nick){
     if(![1,2,3].includes(n))return;
+    chosen=nickname(nick);
     room=n;attempt=0;
     connect();
   }
