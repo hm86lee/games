@@ -44,6 +44,35 @@ test('Somi’s floor plan connects all twelve destinations through clear doorway
   assert.deepEqual(routeInside(entry,{x:4,z:1}),[]);
 });
 
+test('each indoor activity has a reachable approach in its own room',async()=>{
+  const {entry,roomAt,walkable,routeInside}=await import('../site/games/gwanggyo-lake/plan.mjs');
+  const {stations,atRoom}=await import('../site/games/gwanggyo-lake/home-play.mjs');
+  assert.equal(stations.length,11);
+  for(const name of ['솜이 방','작은방','안방'])assert.deepEqual(atRoom(name).map(s=>s.kind),['rest']);
+  for(const name of ['공용 욕실','안방 욕실'])assert.deepEqual(atRoom(name).map(s=>s.kind),['wash','toilet']);
+  for(const {room,goal} of stations){
+    assert.equal(roomAt(goal),room);
+    assert.ok(walkable(goal.x,goal.z),room);
+    for(const start of [entry,...stations.map(s=>s.goal)]){
+      assert.deepEqual(routeInside(start,goal).at(-1),goal,room);
+    }
+  }
+});
+
+test('the house remembers outfits separately and protects unreadable saves',async()=>{
+  const {readHome,homeKey}=await import('../site/games/gwanggyo-lake/home-play.mjs');
+  assert.notEqual(homeKey,'gwanggyo-lake.v1');
+  assert.deepEqual(readHome(null),{v:1,water:0,outfit:0});
+  for(const water of [0,1,2,3]){
+    const state={v:1,water,outfit:water};
+    assert.deepEqual(readHome(JSON.stringify(state)),state);
+  }
+  for(const raw of ['{','null','{"v":2,"outfit":0,"water":2}','{"v":1,"outfit":3,"water":1}',
+    '{"v":1,"outfit":2,"water":4}','{"v":1,"outfit":-1,"water":3}']){
+    assert.deepEqual(readHome(raw),{v:1,water:0,outfit:0,locked:true});
+  }
+});
+
 test('lake routes are bounded and gated by browser origin and upgrade',async()=>{
   const {default:worker}=await server;
   const url='https://lake.tiny-playground-kr.workers.dev';

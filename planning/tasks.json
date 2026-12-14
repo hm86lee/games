@@ -258,5 +258,15 @@
     "scope": ["site/games/gwanggyo-lake/", "scripts/browser/gwanggyo-lake.spec.cjs", "scripts/gwanggyo-lake.test.cjs", "docs/gwanggyo-lake.md"],
     "acceptance": ["아파트 앞에서만 솜이네 놀러가기 표시, 물빛 만지기 유지", "107㎡ ALT 1 평면도를 바탕으로 현관에서 각 방까지 걸어 다니고 원래 수변길 위치로 복귀", "320px 터치와 키보드로 방문과 복귀, 기존 저장과 오프라인 이용 확인"],
     "evidence": "docs/gwanggyo-lake.md#솜이네-놀러가기"
+  },
+  {
+    "id": "GL-113",
+    "title": "광교호수공원 · 솜이네 집에서 놀기",
+    "state": "done",
+    "kind": "code",
+    "dependsOn": ["GL-112"],
+    "scope": ["site/games/gwanggyo-lake/", "scripts/browser/gwanggyo-lake.spec.cjs", "scripts/gwanggyo-lake.test.cjs", "docs/gwanggyo-lake.md"],
+    "acceptance": ["침대 세 곳에서 눕기, 거실 TV, 식탁 간식, 옷장 갈아입기, 두 욕실에서 손 씻기와 문 닫고 볼일 보기", "발코니에서 꽃을 피워 토끼 옷을 열고 실내 옷과 꽃을 기존 산책 저장과 분리", "320px 터치와 키보드로 가구 선택과 종료, 오프라인 이용과 수변길 복귀 확인"],
+    "evidence": "docs/gwanggyo-lake.md#솜이네-집에서-놀기"
   }
 ]

@@ -92,6 +92,11 @@ test('keyboard visit from Hillstate pauses the lake room and returns to the same
   await expect(page.locator('dialog')).toBeHidden();
   await chooseFourth();
   await expect(page.locator('#place')).toHaveText('솜이 방',{timeout:20000});
+  await press('Enter');
+  await expect(page.locator('#playEnd')).toHaveText('일어나기',{timeout:15000});
+  await press('Escape');
+  await expect(page.locator('#activities')).toContainText('침대에 눕기');
+  await expect(page.locator('#location')).toHaveText('솜이네 집');
   await page.keyboard.down('ArrowDown');
   await expect(page.locator('#place')).toHaveText('복도',{timeout:12000});
   await page.keyboard.up('ArrowDown');
@@ -247,6 +252,63 @@ test.describe('lake at 320px',()=>{
     expect(await read(page)).toMatchObject({ticks:6,lit:true,sound:false});
   });
 
+  test('Somi’s house lets visitors play offline, grow flowers and keep a new outfit',async({page,context})=>{
+    test.setTimeout(process.env.CI?360000:240000);
+    const errors=[];
+    page.on('pageerror',err=>errors.push(err.message));
+    await page.goto(path);await ready(page);
+    await page.evaluate(async old=>{
+      localStorage.setItem('gwanggyo-lake.v1',JSON.stringify(old));
+      await navigator.serviceWorker.ready;
+    },previous);
+    await context.setOffline(true);
+    await page.reload();await ready(page);
+    const tap=id=>page.tap('#'+id);
+    const choose=name=>page.getByRole('button',{name,exact:true}).tap({timeout:35000});
+    const playing=page.locator('#playing');
+    async function play(room,label){
+      if(room){
+        await tap('map');await choose(room);
+        await expect(page.locator('#place')).toHaveText(room,{timeout:40000});
+      }
+      await choose(label);
+      await expect(playing).toBeVisible({timeout:30000});
+    }
+    await tap('map');await page.locator('#routes button').nth(3).tap();
+    await page.locator('#visit').tap({timeout:110000});
+    // Direct tap on the coral bed in the full cutaway.
+    await page.touchscreen.tap(114,246);
+    await expect(page.locator('#playEnd')).toHaveText('일어나기',{timeout:35000});
+    await expect(page.locator('#place')).toHaveText('솜이 방');
+    await tap('playEnd');
+    await play('공용 욕실','볼일 보기');
+    await expect(page.locator('#photo')).toBeHidden();
+    await choose('물 내리기');
+    await play(null,'손 씻기');
+    await choose('문지르기');await choose('헹구기');
+    await expect(playing).toContainText('깨끗');
+    await choose('다 씻었어요');
+    await play('주방','간식 먹기');
+    await choose('다른 간식');await choose('한 입 더');
+    await expect(playing).toContainText('딸기');
+    await tap('playEnd');
+    await play('거실','TV 보기');
+    await choose('다음 채널');await expect(playing).toContainText('달나라');
+    await choose('TV 끄기');
+    await play('발코니','꽃 키우기');
+    for(let i=0;i<3;i++)await choose('물 주기');
+    await expect(playing).toContainText('토끼 옷');
+    await tap('playEnd');
+    await play('드레스룸','옷 갈아입기');
+    for(let i=0;i<3;i++)await choose('다음 옷');
+    await expect(playing).toHaveText('벚꽃 토끼');
+    await choose('이 옷 입기');await tap('backToLake');
+    await expect(page.locator('#action')).toHaveText('물빛 만지기');
+    await page.reload();await ready(page);
+    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('gwanggyo-lake.house.v1')))).toEqual({v:1,outfit:3,water:3});
+    expect(await read(page)).toEqual(previous);
+    expect(errors).toEqual([]);
+  });
   test('reads previous partial save, recovers invalid values and preserves future formats',async({page})=>{
     test.setTimeout(65000);
     await page.goto(path);await ready(page);

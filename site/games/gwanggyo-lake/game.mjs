@@ -7,9 +7,17 @@ import {soundscape} from './sound.mjs';
 import {together,coats} from './together.mjs';
 import {key,readState,wind,pullGesture,angle,delta,nearby,nearHillstate,point,places,move,nextStep,clamp} from './walk.mjs';
 import {entry,rooms,roomAt,routeInside,stepInside} from './plan.mjs';
+import {homePlay,roomHint} from './home-play.mjs';
 
 const $=id=>document.getElementById(id);
 const icons={
+  rest:'M2 5v15m20 0v-8q0-2-2-2h-9v6M2 16h20M8 11a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+  tv:'M2 5h20v13H2zM8 21h8m-6-13 5 3-5 3z',
+  snack:'M21 12a9 9 0 1 1-10-9q-1 4 4 4 0 5 6 5M8 10h1m4 5h1m-6 1h1',
+  dress:'m8 3-6 4 3 5 2-1v10h10V11l2 1 3-5-6-4q-4 6-8 0Z',
+  wash:'M12 2Q4 12 5 15a7 7 0 0 0 14 0q0-4-7-13ZM9 15q0 3 3 3',
+  toilet:'M5 3h14v18H5zM9 12h1M3 21h18',
+  garden:'M12 21v-6Q2 15 3 6q10 0 9 9M12 13Q11 3 21 3q0 10-9 10',
   group:'M10 11a4 4 0 1 0 0-8 4 4 0 1 0 0 8M2 21v-2a6 6 0 0 1 6-5h4a6 6 0 0 1 6 5v2M17 4a4 4 0 0 1 0 7m2 4q4 1 3 6',
   hand:'M6 12V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v6-4a1.5 1.5 0 0 1 3 0v8c0 9-10 9-13 3l-3-5q0-4 4 0M20 3l2 3m-1 3 2 1',
   home:'M3 10 12 3l9 7v10H15v-7H9v7H3Z',
@@ -69,7 +77,10 @@ function hud(){
 }
 function halt(){
   held.clear();drag=null;
-  if(view.home)view.home.route=[];
+  if(view.home){
+    view.home.route=[];
+    if(view.home.pending){view.home.pending=null;play.refresh();}
+  }
   view.dest=null;view.walking=false;
   autoTurn=false;
   hud();
@@ -138,6 +149,7 @@ function map(){
   open('atlas','산책 지도');
 }
 $('map').onclick=map;
+const play=homePlay(view,$,sound,notice,goInside,svg);
 const parkLabel=canvas.ariaLabel;
 function zoomHome(closeUp){
   view.home.closeUp=closeUp;
@@ -149,7 +161,7 @@ function visit(inside){
   halt();
   if(inside){
     view.party.pause();
-    view.home={p:{...entry},face:1.15,route:[]};
+    view.home={p:{...entry},face:1.15,route:[],prefs:play.prefs,petals:0};
     zoomHome(false);
     sound.tone(784,.48);sound.tone(587,.6,.19);
   }else{
@@ -158,27 +170,33 @@ function visit(inside){
   }
   for(const id of ['lamp','action','parkHelp','nametags'])$(id).hidden=inside;
   document.querySelector('.company').hidden=inside;
-  for(const id of ['backToLake','zoom','houseHelp'])$(id).hidden=!inside;
+  $('houseHelp').hidden=!inside;
+  play.refresh();
   $('location').textContent=inside?'솜이네 집':'광교호수공원';
   $('map').ariaLabel=inside?'방 찾아가기':'산책 지도';
   $('map').title=$('map').ariaLabel+' (M)';
   canvas.ariaLabel=inside?'솜이네 집. 바닥을 누르거나 방향키로 걸어요. M으로 방을 골라요.':parkLabel;
   view.changed=true;
-  notice(inside?'솜이네 집에 왔어요! 바닥을 눌러 걸어 보세요.':'',3000);
+  notice(inside?'가구를 눌러 놀거나 지도에서 방을 골라요!':'',3000);
   hud();canvas.focus();
 }
 $('visit').onclick=()=>visit(true);
 $('backToLake').onclick=()=>visit(false);
 $('zoom').onclick=()=>zoomHome(!view.home.closeUp);
-function goInside(goal){
+function goInside(goal,station){
   halt();canvas.focus();
   const home=view.home;
+  home.active=null;
   home.route=goal?routeInside(home.p,goal):[];
+  home.pending=home.route.length?station:null;
+  play.refresh();
   notice(home.route.length?'':'집 안의 바닥을 누르거나 지도에서 방을 골라요.');
 }
 for(const [name,x,z] of rooms){
   const b=document.createElement('button');
-  b.textContent=name;
+  b.textContent=b.ariaLabel=name;
+  const hint=roomHint(name);
+  if(hint)b.dataset.hint=hint;
   b.onclick=()=>{close();goInside({x,z});};
   $('destinations').append(b);
 }
@@ -457,12 +475,18 @@ window.addEventListener('keydown',e=>{
   }
   if(!scene)return;
   if(view.home){
+    if(k==='enter'&&e.target.closest('button,a'))return;
     if([...arrows,'w','a','s','d'].includes(k)){
+      if(view.home.active||view.home.pending)play.finish();
       e.preventDefault();view.home.route=[];held.add(k);notice('');
     }else if(!e.repeat){
-      if(k==='escape')visit(false);
+      if(k==='escape'){
+        if(view.home.active||view.home.pending)play.finish();
+        else visit(false);
+      }
+      if(k==='enter'){e.preventDefault();play.enter();}
       if(k==='m')map();
-      if(k==='z')$('zoom').click();
+      if(k==='z'&&!view.home.active)$('zoom').click();
     }
     return;
   }
@@ -511,7 +535,13 @@ canvas.onpointermove=e=>{
 canvas.onpointercancel=()=>{drag=null;};
 canvas.onpointerup=e=>{
   if(drag&&e.isPrimary&&!drag.moved){
-    if(view.home){goInside(scene.floor(e.clientX,e.clientY));return;}
+    if(view.home){
+      drag=null;
+      if(view.home.active)return;
+      const target=scene.floor(e.clientX,e.clientY);
+      goInside(target?.goal??target,target?.goal?target:null);
+      return;
+    }
     const peer=scene.pick(e.clientX,e.clientY);
     if(peer?.social){social.select(peer);return;}
     social.dismiss();
@@ -523,12 +553,13 @@ canvas.onpointerup=e=>{
   drag=null;
 };
 canvas.onwheel=e=>{
-  if(view.home){zoomHome(e.deltaY<0);return;}
+  if(view.home){if(!view.home.active)zoomHome(e.deltaY<0);return;}
   view.zoom=clamp(view.zoom+e.deltaY*.004,3.1,6.45);view.changed=true;
 };
 function down(...names){return Number(names.some(k=>held.has(k)));}
 function updateHome(dt){
   const home=view.home,{p,route}=home;
+  if(home.active){play.tick(dt);return;}
   const x=down('d','arrowright')-down('a','arrowleft');
   const z=down('s','arrowdown')-down('w','arrowup');
   const speed=dt*3.25/Math.max(1,Math.hypot(x,z));
@@ -543,8 +574,9 @@ function updateHome(dt){
   if(view.walking){
     home.face+=delta(home.face,Math.atan2(dx,dz))*Math.min(1,dt*18);
     const name=roomAt(home.p);
-    if($('place').textContent!==name)$('place').textContent=name;
+    if($('place').textContent!==name){$('place').textContent=name;play.refresh();}
   }
+  play.tick(dt);
 }
 function update(dt){
   if(view.pair){

@@ -192,7 +192,7 @@ function courier(scene,model,color){
       pin.scale.setScalar(wave?1.65:1);
     }
   }
-  return {actor,lamp,pose,avatar,badge,pin};
+  return {actor,lamp,pose,avatar,badge,pin,parts,eyes,shade};
 }
 
 export async function makeScene(canvas) {
@@ -218,7 +218,7 @@ export async function makeScene(canvas) {
   const {scene:model}=await new GLTFLoader().loadAsync('./courier.glb');
   const local=courier(scene,model),drawNames=nameTags();
   const {actor,lamp,pose}=local;
-  let inside;
+  let inside,indoorPlayer,indoors=false;
   const guests=new Map();
   const pool=shadow(actor,2,1.6);
   pool.material.color.setHex(0xff8c18);
@@ -259,7 +259,7 @@ export async function makeScene(canvas) {
   resize();
   window.addEventListener('resize',resize);
   function floor(x,y){
-    if(actor.parent===inside?.scene)return inside.floorPoint(2*x/canvas.clientWidth-1,1-2*y/canvas.clientHeight);
+    if(indoors)return inside.floorPoint(2*x/canvas.clientWidth-1,1-2*y/canvas.clientHeight);
     ray.setFromCamera({x:2*x/canvas.clientWidth-1,y:1-2*y/canvas.clientHeight},camera);
     const hit=ray.intersectObject(walk)[0];
     if(!hit)return;
@@ -280,20 +280,20 @@ export async function makeScene(canvas) {
     wave=Math.max(0,wave-dt);
     age+=dt;
     if(view.home){
-      inside??=apartment();
-      if(actor.parent!==inside.scene){
-        inside.scene.add(actor);
-        actor.scale.setScalar(.71);
-        pool.visible=false;
-        lamp.material.opacity=.58;
+      if(!inside){
+        inside=apartment();
+        indoorPlayer=courier(inside.scene,model);
+        indoorPlayer.actor.scale.setScalar(.71);
       }
-      pose(dt,time,walking,false,0,null,reduced);
-      inside.draw(renderer,camera.aspect,view.home,actor);
+      indoors=true;
+      const kind=view.home.active?.kind;
+      indoorPlayer.pose(dt,time,walking,kind==='snack'||kind==='tv',0,null,reduced);
+      inside.draw(renderer,camera.aspect,view.home,indoorPlayer,reduced);
       return;
     }
-    if(actor.parent!==scene){
+    if(indoors){
       renderer.shadowMap.enabled=false;
-      scene.add(actor);actor.scale.setScalar(1);
+      indoors=false;
       lastMirror=-1;
     }
     const {peers,self}=view.party;

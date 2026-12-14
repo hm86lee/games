@@ -46,7 +46,12 @@
       <button id="reply" class="glass" hidden data-icon="hand"></button>
       <div id="notice" class="glass" role="status" hidden></div>
       <button id="visit" class="glass" data-icon="home" hidden title="솜이네 놀러가기 (V)" aria-keyshortcuts="V">솜이네 놀러가기</button>
+      <div id="activities" class="glass" aria-live="polite" hidden></div>
+      <div id="playing" class="glass" role="status" hidden></div>
       <div class="glass actions">
+        <button id="playNext" class="gold" hidden></button>
+        <button id="playOther" hidden></button>
+        <button id="playEnd" hidden></button>
         <button id="backToLake" class="gold" data-icon="back" hidden title="수변길로 돌아가기 (Esc)">수변길로 돌아가기</button>
         <button id="zoom" hidden title="시점 바꾸기 (Z)"></button>
         <button id="lamp" class="gold" data-icon="lamp"><span>랜턴<span id="ticks"></span></span></button>
@@ -74,7 +79,7 @@
     </section>
     <section id="houseMap" hidden>
       <div id="destinations"></div>
-      <small>방을 고르면 문을 따라 그곳까지 걸어가요.</small>
+      <small>방을 고르면 걸어가요. 도착하면 아래 활동 버튼을 눌러 보세요.</small>
     </section>
     <section id="together" hidden>
       <div id="naming">
@@ -123,8 +128,8 @@
       </div>
       <div id="houseHelp" hidden>
         <h3>솜이네 집 둘러보기</h3>
-        <p>바닥을 누르거나 지도에서 방을 고르면 걸어가요. 가까이 보기로 바꾸면 카메라가 따라와요.</p>
-        <p>방향키 또는 WASD로 걷기 · M 방 찾아가기<br>Z 시점 바꾸기 · Esc 수변길로 돌아가기</p>
+        <p>가구를 직접 누르거나 방에 들어가 활동을 골라요. 발코니에서 꽃을 피우면 드레스룸에 토끼 옷이 생겨요!</p>
+        <p>방향키 또는 WASD로 걷기 · M 방 찾아가기<br>Z 시점 바꾸기 · Enter 첫 활동 · Tab 다른 활동 선택<br>Esc 활동 끝내기 · 활동 밖에서 Esc 수변길로 돌아가기</p>
       </div>
       <p id="saveStatus"></p>
     </section>

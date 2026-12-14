@@ -1,6 +1,8 @@
 import * as T from '../school-days/vendor/three.module.min.js';
 import {texture,glow} from './park.mjs';
 import {slabs,walls,thickness,furnishings} from './plan.mjs';
+import {stations} from './home-play.mjs';
+import {homeEffects} from './home-effects.mjs';
 
 const tau=2*Math.PI;
 const oak=0xb8744e,walnut=0x774531,cream=0xffecd0,porcelain=0xfffaf2,teal=0x346063;
@@ -116,7 +118,10 @@ export function apartment(){
 
   const cube=new T.BoxGeometry(),round=cushion(),sphere=new T.SphereGeometry(.5,16,12);
   const drum=new T.CylinderGeometry(.5,.5,1,24),cone=new T.CylinderGeometry(.32,.5,1,24);
-  const batches=new Map(),dummy=new T.Object3D();
+  // Keep foreground walls and tall furniture in separate batches for close-ups.
+  const layers={base:new Map(),dress:new Map(),garden:new Map(),wash:new Map()};
+  const dummy=new T.Object3D();
+  let batches=layers.base;
   function add(g,color,x,y,z,w,h,d,ry=0,rx=0,rz=0){
     dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(rx,ry,rz,'YXZ');dummy.updateMatrix();
     if(!batches.has(g))batches.set(g,[]);
@@ -140,12 +145,16 @@ export function apartment(){
     const m=new T.Mesh(g,floor);m.receiveShadow=true;scene.add(m);
   }
   for(const [x,z,u,v,h] of walls){
+    if(z===1.65&&v===z)batches=x===13?layers.dress:layers.garden;
+    if(x===11.45&&z===1.65)batches=layers.garden;
+    if(x===u&&(x===2||x===9.6&&z===1.65))batches=layers.wash;
     const w=Math.abs(u-x)+thickness,d=Math.abs(v-z)+thickness;
     const a=(x+u)/2,b=(z+v)/2;
     box(cream,a,h/2,b,w,h,d);
     box(0xc08762,a,.065,b,w+.025,.13,d+.025);
     box(0x945e47,a,h,b,w+.035,.075,d+.035);
     box(0xeab17a,a,h+.045,b,w+.04,.018,d+.04);
+    batches=layers.base;
   }
   const skyline=texture(1536,192,(c,w,h)=>{
     const g=c.createLinearGradient(0,0,0,h);
@@ -237,6 +246,8 @@ export function apartment(){
   const books=[0x589193,0xf8bc63,0xa44e45,0x6a6f89,0xacc979,cream];
   for(const [kind,x,z,w,d,color] of furnishings){
     const back=z-d/2,front=z+d/2;
+    if(kind==='bed'&&w>1.8)batches=layers.dress;
+    if(kind==='tub'&&x>9)batches=layers.garden;
     switch(kind){
       case 'bed':{
         soft(oak,x,.17,z,w,.34,d);
@@ -277,7 +288,17 @@ export function apartment(){
       case 'basin':
         soft(teal,x,.275,z,w,.55,d);soft(porcelain,x,.6,z,w+.035,.16,d);
         ball(0x9fc6bf,x,.671,z,.29,.038,.46);
-        box(teal,x-.15,.765,z,.05,.2,.045);break;
+        box(teal,x-.15,.79,z,.05,.25,.045);
+        box(teal,x-.014,.9,z,.31,.05,.05);
+        cyl(0xe88160,x-.12,.74,z+.18,.1,.15,.1);
+        box(cream,x-.12,.835,z+.18,.095,.045,.04);break;
+      case 'toilet':
+        soft(porcelain,x-w/2+.095,.38,z,.19,.76,d);
+        cyl(teal,x-w/2+.095,.77,z,.066,.02,.066);
+        ball(porcelain,x+.045,.18,z,w*.65,.4,d*.76);
+        ball(porcelain,x+.069,.32,z,w*.84,.2,d);
+        ball(0xa6ced0,x+.082,.397,z,w*.58,.045,d*.7);
+        break;
       case 'desk':
         for(const s of [-1,1])box(oak,x+s*(w/2-.13),.35,z,.13,.7,d-.08);
         soft(oak,x,.745,z,w,.105,d);soft(cream,x,.825,z+.12,.63,.039,.39);
@@ -323,8 +344,13 @@ export function apartment(){
           box(teal,x-.26,.99,z,.05,.33,.05);box(teal,x-.16,1.15,z,.23,.055,.06);
           plant(x,.84,back+.33,.45);
         }else{
-          box(0x354154,x,.85,z+.7,.625,.025,.98);
-          for(const s of [-1,1])cyl(0x677385,x,.872,z+.7+s*.236,.37,.015,.37);
+          for(const s of [9.18,10.02]){
+            soft(0x608e8a,x,.851,s,.67,.018,.66);
+            cyl(porcelain,x+.05,.875,s,.46,.044,.46);
+            cyl(0xffd69a,x+.05,.901,s,.34,.016,.34);
+            cyl(0xdc8059,x-.19,.956,s+.218,.146,.19,.146);
+            cyl(cream,x-.19,1.052,s+.218,.12,.012,.12);
+          }
           cyl(oak,x,.87,z-.77,.5,.063,.5);
           for(let i=0;i<4;i++)ball(i%2?0xf07647:0xffaf36,x+Math.cos(i*1.58)*.129,1,z-.77+Math.sin(i*1.58)*.13,.2,.2,.2);
         }
@@ -353,40 +379,74 @@ export function apartment(){
         cyl(walnut,x+.44,.799,z-.1,.19,.01,.19);break;
       case 'tv':
         soft(oak,x,.23,z,w,.46,d);
-        box(0x302739,x,.99,z,.135,1.15,1.93);
-        box(0x3f4d64,x+.069,.99,z,.012,1.023,1.8);
+        for(const dir of [-1,1])box(0x302739,x+dir*.75,.52,z,.13,.13,.29);
+        soft(0x302739,x,1.18,z,2.34,1.32,.135);
+        box(0x3f4d64,x,1.18,z-.069,2.2,1.21,.012);
+        ball(0xff9361,x-.98,.546,z-.075,.046,.028,.026);
         break;
     }
+    batches=layers.base;
   }
 
-  const mat=new T.MeshLambertMaterial();
-  for(const [geometry,group] of batches){
-    const mesh=new T.InstancedMesh(geometry,mat,group.length);
-    group.forEach(([matrix,tint],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,tint);});
-    mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh);
+  const mat=new T.MeshLambertMaterial(),cutaways={};
+  for(const [kind,layer] of Object.entries(layers)){
+    const parent=cutaways[kind]=new T.Group();scene.add(parent);
+    for(const [geometry,group] of layer){
+      const mesh=new T.InstancedMesh(geometry,mat,group.length);
+      group.forEach(([matrix,tint],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,tint);});
+      mesh.castShadow=mesh.receiveShadow=true;parent.add(mesh);
+    }
   }
   const marker=new T.Mesh(new T.RingGeometry(.235,.29,36),new T.MeshBasicMaterial({color:0xfff3af}));
   marker.rotation.x=-Math.PI/2;
   const halo=new T.Mesh(new T.RingGeometry(.39,.432,48),new T.MeshBasicMaterial({color:0xfff8c1}));
   halo.rotation.x=-Math.PI/2;scene.add(marker,halo);
   const ray=new T.Raycaster(),ground=new T.Plane(new T.Vector3(0,1,0),0);
+  const targets=[];
+  for(const [kind,x,z,w,d] of furnishings){
+    const action=stations.find(s=>s.cx===x&&s.cz===z)||
+      stations.find(s=>kind==='tv'&&s.kind==='tv'||kind==='stool'&&s.kind==='snack'||kind==='plant'&&z<1&&s.kind==='garden');
+    if(!action)continue;
+    function target(w,h,d){
+      targets.push([action,new T.Box3(new T.Vector3(x-w/2,0,z-d/2),new T.Vector3(x+w/2,h,z+d/2))]);
+    }
+    if(kind==='tv'){
+      target(2.34,1.84,.135);
+      target(w,.46,d);
+    }else target(w,kind==='stool'?.535:action.height,d);
+  }
   function floorPoint(u,v){
     ray.setFromCamera({x:u,y:v},camera);
+    let best=Infinity,picked;
+    const hit=new T.Vector3();
+    for(const [action,box] of targets){
+      if(!ray.ray.intersectBox(box,hit))continue;
+      const distance=ray.ray.origin.distanceToSquared(hit);
+      if(distance<best){best=distance;picked=action;}
+    }
+    if(picked)return picked;
     const {x,z}=ray.ray.intersectPlane(ground,new T.Vector3());
     if(x>=0&&z>=0&&x<=16&&z<=11.2)return {x,z};
   }
-  function draw(renderer,aspect,home,actor){
-    const {p,face,route,closeUp}=home;
-    actor.position.set(p.x,.015,p.z);actor.rotation.y=face;
+  let pose;
+  function draw(renderer,aspect,home,player,reduced){
+    const {p,route,closeUp}=home;
+    pose??=homeEffects(scene,player,round);
+    const shot=pose(home,reduced);
+    for(const kind in cutaways)cutaways[kind].visible=kind!==home.active?.kind;
+    halo.visible=!shot;
     halo.position.set(p.x,.02,p.z);
     marker.visible=!!route.length;
     if(marker.visible)marker.position.set(route.at(-1).x,.03,route.at(-1).z);
     // Keep the front windows above the controls in short landscape views.
     const framing=12.1/Math.max(.57,1-124/renderer.domElement.clientHeight);
-    const h=closeUp?Math.max(7.2,6.6/aspect):Math.max(15.2,19.35/aspect,framing);
-    const focus=closeUp?new T.Vector3(p.x,.52,p.z):new T.Vector3(8,.58,5.72);
+    const h=shot?Math.max(shot[2]*(renderer.domElement.clientHeight<460?1.32:1),shot[3]/aspect):
+      closeUp?Math.max(7.2,6.6/aspect):Math.max(15.2,19.35/aspect,framing);
+    const focus=shot?new T.Vector3(...shot[0]):closeUp?new T.Vector3(p.x,.52,p.z):new T.Vector3(8,.58,5.72);
     camera.top=h/2;camera.bottom=-h/2;camera.right=aspect*h/2;camera.left=-camera.right;
-    camera.position.set(5.8,25,19.1).add(focus);camera.lookAt(focus);
+    if(shot)camera.position.set(...shot[1]).setLength(30);
+    else camera.position.set(5.8,25,19.1);
+    camera.position.add(focus);camera.lookAt(focus);
     camera.updateProjectionMatrix();camera.updateMatrixWorld();
     renderer.shadowMap.enabled=true;
     renderer.render(scene,camera);
