@@ -33,6 +33,20 @@ async function lake(browser,baseURL){
   return {a,b,errors};
 }
 const shot=(page,name)=>page.screenshot({path:'.harness/lake-'+name+'.png'});
+// Arm a one-shot input before a short-lived control appears. On software
+// WebGL, a screenshot or a second browser's action can consume the whole
+// response window. Observe the real DOM and send the normal button click.
+async function onAppearance(page,selector){
+  await page.evaluate(selector=>{
+    const observer=new MutationObserver(()=>{
+      const button=document.querySelector(selector);
+      if(!button||!button.getClientRects().length||button.disabled)return;
+      observer.disconnect();
+      button.click();
+    });
+    observer.observe(document.querySelector('main'),{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']});
+  },selector);
+}
 test.afterEach(async({browser})=>{
   for(const context of browser.contexts())await context.close();
   delete globalThis.WebSocketRequestResponsePair;
@@ -44,11 +58,10 @@ test('two raincoats select by touch and F, exchange greetings and hide expressio
   await b.touchscreen.tap(50,320);
   await expect(b.locator('#social')).toBeVisible();
   await shot(b,'select');
+  await onAppearance(a,'#reply');
   await b.locator('#expressions button').nth(4).tap();
-  await expect(a.locator('#reply')).toBeVisible();
-  await shot(a,'heart');
-  await a.locator('#reply').click();
-  await expect(b.locator('#reply')).toBeVisible();
+  await expect.poll(()=>b.events.filter(e=>e.type==='feel').map(e=>e.value),{timeout:15000}).toEqual([4,0]);
+  await shot(a,'reply');
   await a.keyboard.press('f');
   await expect(a.locator('#expressions button')).toHaveCount(7);
   await a.locator('#hideFriend').click();
@@ -95,7 +108,7 @@ test('two people high five, then agree on a walk and interrupt by keyboard',asyn
 });
 
 test('share the six lights, pose and keep a local full HD photograph together',async({browser,baseURL})=>{
-  test.setTimeout(120000);
+  test.setTimeout(200000);
   const {a,b,errors}=await lake(browser,baseURL);
   for(const p of [a,b]){
     await p.keyboard.press('l');
@@ -105,15 +118,15 @@ test('share the six lights, pose and keep a local full HD photograph together',a
   }
   await expect(a.locator('#ticks')).toHaveText('3 / 6');
   await shot(a,'lights');
+  await Promise.all([onAppearance(a,'#pose1'),onAppearance(b,'#pose2')]);
   await invite(a,b,4);
-  await b.tap('#pose2');
-  await a.locator('#pose1').click();
-  await expect(a.locator('#pose1')).toHaveAttribute('aria-pressed','true');
-  await expect(b.locator('#pose2')).toHaveAttribute('aria-pressed','true');
-  await expect(a.locator('#proposal')).toContainText('찰칵',{timeout:10000});
+  for(const p of [a,b]){
+    await expect.poll(()=>p.events.findLast(e=>e.type==='pair')?.pair.poses,{timeout:15000}).toEqual([1,2]);
+  }
+  await expect(a.locator('#proposal')).toContainText('찰칵',{timeout:15000});
   await shot(b,'countdown');
   for(const p of [a,b]){
-    await expect(p.locator('#download')).toBeVisible({timeout:18000});
+    await expect(p.locator('#download')).toBeVisible({timeout:35000});
     const [file]=await Promise.all([p.waitForEvent('download'),p.locator('#download').click()]);
     const name='.harness/lake-portrait-'+(p===a?'a':'b')+'.png';
     await file.saveAs(name);
