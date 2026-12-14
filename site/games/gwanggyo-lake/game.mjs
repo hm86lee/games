@@ -4,6 +4,8 @@ import {WALK} from './duet.mjs';
 import {socialUI} from './social.mjs';
 import {makeScene} from './scene.mjs';
 import {soundscape} from './sound.mjs';
+import {playUI} from './play-ui.mjs';
+import {HIDE,SOAP,BOAT,siteFor} from './outings.mjs';
 import {together,coats} from './together.mjs';
 import {key,readState,wind,pullGesture,angle,delta,nearby,nearHillstate,point,places,move,nextStep,clamp} from './walk.mjs';
 import {entry,rooms,roomAt,routeInside,stepInside} from './plan.mjs';
@@ -63,6 +65,9 @@ function notice(text,ms=3400){
 }
 function hud(){
   $('visit').hidden=!!view.home||!!view.dest||!nearHillstate(view.p);
+  const stop=nearby(view.p);
+  $('outings').hidden=!!(view.home||view.dest||view.seated||stop<0||stop>1);
+  $('outings').dataset.site=String(stop);
   if(view.home){
     $('place').textContent=roomAt(view.home.p);
     return;
@@ -146,7 +151,7 @@ function map(){
     b.setAttribute('aria-current',current);
     b.querySelector('small').textContent=view.partner?'제안':current?'여기':'걸어가기';
   });
-  $('mapHint').textContent=view.partner?'금색 테두리가 동반자예요. 수락하면 함께 출발해요.':'장소를 고르면 가까운 길로 걸어가요.';
+  $('mapHint').textContent=view.partner?'금색 테두리가 동반자예요. 수락하면 함께 출발해요.':'전망 데크에서 숨바꼭질·보트·도시락, 학교 앞에서 왕비눗방울을 즐겨요.';
   open('atlas','산책 지도');
 }
 $('map').onclick=map;
@@ -280,8 +285,10 @@ function company({phase,room,self,peers}){
 }
 let windTimer,turns=0;
 view.party=together(view,company,notice,msg=>{
+  if(msg.type==='ask'&&view.game&&!view.pair){view.party.send('answer',0,msg.ask.key);return;}
   social.event(msg);
   if(msg.type==='clear'){
+    if(view.game&&!view.home)view.outings.leave();
     clearTimeout(windTimer);windTimer=null;turns=0;view.light=null;
     $('shared').hidden=true;
   }
@@ -301,6 +308,8 @@ view.party=together(view,company,notice,msg=>{
 });
 const duo=partners(view,halt,notice,sound,close,()=>scene.capture(view,save,remember));
 const social=socialUI(view,halt,notice,sound,duo);
+view.outfit=()=>play.prefs.outfit;
+view.outings=playUI(view,halt,duo,sound,()=>$('photo').click());
 welcome.oncancel=e=>e.preventDefault();
 $('friends').onclick=()=>open('together','함께 걷기');
 nick.onfocus=()=>nick.select();
@@ -498,7 +507,7 @@ $('photo').onclick=()=>scene.capture(view,save,blob=>{
 const arrows=['arrowright','arrowleft','arrowup','arrowdown'];
 window.addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
-  if(welcome.open)return;
+  if(welcome.open||view.game)return;
   if(e.metaKey||e.altKey||e.ctrlKey)return;
   if(panel.open){
     if(view.mode==='lantern'&&k==='arrowright'){e.preventDefault();turn();}
@@ -577,6 +586,11 @@ canvas.onpointerup=e=>{
     const peer=scene.pick(e.clientX,e.clientY);
     if(peer?.social){social.select(peer);return;}
     social.dismiss();
+    const prop=scene.prop(e.clientX,e.clientY);
+    const game=prop===0?HIDE:prop===1?SOAP:BOAT;
+    if(prop>=0&&siteFor(game)===nearby(view.p)&&!view.seated&&!view.dest&&!duo.busy){
+      drag=null;view.outings.begin(game);return;
+    }
     if(view.seated&&!view.pair){drag=null;return;}
     const end=scene.floor(e.clientX,e.clientY);
     if(end){duo.stop(true);walkTo(end);}
@@ -611,7 +625,7 @@ function updateHome(dt){
   play.tick(dt);
 }
 function update(dt){
-  if(view.intro)return;
+  if(view.intro||view.game)return;
   if(view.pair){
     if(nearby(view.p)!==lastPlace)hud();
     if(view.mode==='atlas'&&view.walking)companionsOnMap();
@@ -661,7 +675,7 @@ let stamp;
 function frame(now){
   const dt=clamp((now-(stamp??now))/1000,0,.08);
   stamp=now;
-  social.tick(dt);update(dt);
+  social.tick(dt);update(dt);view.outings.tick();
   if(!view.home)view.party.publish(now);
   scene.draw(dt,view,save);view.changed=false;
   requestAnimationFrame(frame);

@@ -19,7 +19,14 @@ async function lake(browser,baseURL){
       const socket={readyState:1,serializeAttachment(s){this.s=structuredClone(s);},deserializeAttachment(){return structuredClone(this.s);},
         send(data){events.push(JSON.parse(data));route.send(data);},close(code){route.close({code});}};
       route.onMessage(data=>data==='ping'?route.send('pong'):room.webSocketMessage(socket,data));
-      route.onClose(()=>{socket.readyState=3;room.depart(socket);sockets.delete(socket);});
+      // A closing page can destroy the intercepted transport before onClose.
+      // Mirror the server's close callback exactly once in either case.
+      function disconnect(){
+        if(!sockets.delete(socket))return;
+        socket.readyState=3;room.webSocketClose(socket,1000);
+      }
+      route.onClose(disconnect);
+      page.once('close',disconnect);
       room.enter(socket);
     });
     await page.goto(path);
@@ -88,12 +95,36 @@ async function invite(a,b,i){
   await a.locator('#choices button').nth(i).click();
   await expect(b.locator('#accept')).toBeVisible();
   await b.tap('#accept');
-  await expect(a.locator('#endPair')).toBeVisible();
+  await expect(a.locator(i>=6?'#outing':'#endPair')).toBeVisible();
   const pair=p=>p.events.findLast(e=>e.type==='pair')?.pair;
   await expect.poll(()=>pair(b)?.at).toBe(pair(a).at);
   expect(pair(a).kind).toBe(i);
   return pair(a);
 }
+test('park games share a hiding place, trick, swapped roles, lunch order and a boat',async({browser,baseURL})=>{
+  test.setTimeout(190000);
+  const {a,b,errors}=await lake(browser,baseURL);
+  await invite(a,b,6);
+  await expect(b.locator('#counting')).toBeVisible();
+  await a.click('#spot1');await a.click('#confirmSpot');
+  await a.click('#spot0');await expect(b.locator('#spot0')).toHaveText('달칵!');
+  await b.tap('#spot1');await expect(a.locator('#gameHint')).toContainText('찾았다');
+  await b.tap('#swapRole');await a.click('#swapRole');
+  await expect(a.locator('#counting')).toBeVisible();
+  await b.tap('#spot2');await b.tap('#confirmSpot');await a.click('#spot2');
+  await expect(b.locator('#gameHint')).toContainText('찾았다');
+  await a.keyboard.press('Escape');await expect(b.locator('#outing')).toBeHidden();
+  await a.waitForTimeout(4100);
+  await invite(a,b,9);await b.tap('#food1');await a.click('#food1');await a.click('#cell3');
+  await a.click('#lid');await expect(b.locator('#cell3')).toHaveAccessibleName('4번 귤');
+  await b.tap('#cell3');await expect(a.locator('#cell3')).toBeDisabled();
+  await b.tap('#leaveGame');await expect(a.locator('#outing')).toBeHidden();
+  await a.waitForTimeout(4100);
+  await invite(a,b,8);await a.click('#steer0');await b.tap('#spray');
+  for(const p of [a,b])await expect(p.locator('#gameHint')).toContainText('분수 켜짐');
+  await b.close();await expect(a.locator('#outing')).toBeHidden({timeout:12000});
+  expect(errors).toEqual([]);
+});
 test('two people high five, then agree on a walk and interrupt by keyboard',async({browser,baseURL})=>{
   test.setTimeout(150000);
   const {a,b,errors}=await lake(browser,baseURL);

@@ -1,6 +1,7 @@
 import {angle,delta,point,places,clamp} from './walk.mjs';
 
-export const actions=['하이파이브','함께 인사','함께 춤추기','나란히 앉기','기념사진','같이 산책'];
+import {games,HIDE} from './outings.mjs';
+export const actions=['하이파이브','함께 인사','함께 춤추기','나란히 앉기','기념사진','같이 산책',...games];
 export const FIVE=0,BOW=1,DANCE=2,SIT=3,PHOTO=4,WALK=5;
 export const durations=[3600,3700,7600,0,9000,0];
 const smooth=x=>x*x*(3-2*x);
@@ -33,6 +34,7 @@ export function sample(pair,index,now){
   const t=(now-at)/1000;
   const mix=pair.dest!=null?1:smooth(clamp(t/.85,0,1));
   const [sx,sz,sf]=starts[index];
+  if(kind>=HIDE)return {x:sx/100,z:sz/100,face:sf/100,walking:false,seated:false};
   let a=center,face=center,walking=false;
   let r=32.65;
   if(kind===WALK){

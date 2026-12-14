@@ -295,6 +295,37 @@ test.describe('lake at 320px',()=>{
     expect(await read(page)).toMatchObject({ticks:6,lit:true,sound:false});
   });
 
+  test('park games on the deck and school path support touch, keys, photos and a return',async({page})=>{
+    test.setTimeout(160000);
+    const errors=[];
+    page.on('pageerror',err=>errors.push(err.message));
+    await mockRoom(page);await page.goto(path);await start(page);
+    const tap=id=>page.tap('#'+id,{timeout:18000});
+    const shot=name=>page.screenshot({path:'.harness/play-'+name+'.png'});
+    await shot('entry');await tap('findBun');await shot('hide');
+    await tap('spot0');await expect(page.locator('#spot0')).toBeDisabled();
+    await tap('spot2');await expect(page.locator('#gameHint')).toContainText('찾았다');
+    await shot('bunny');
+    await Promise.all([page.waitForEvent('download',{timeout:30000}),tap('snap')]);
+    await tap('again');await tap('peek');await page.keyboard.press('Escape');
+    await tap('picnic');await tap('food2');await tap('cell0');await tap('cell2');
+    await tap('food0');await tap('cell4');await shot('tray');await tap('lid');await tap('openLunch');
+    await tap('cell4');await expect(page.locator('#cell4')).toBeDisabled();
+    await tap('refill');await expect(page.locator('#cell4')).toBeEnabled();
+    await tap('leaveGame');await tap('sail');await tap('steer0');await tap('spray');
+    await shot('boat');
+    await expect(page.locator('#gameHint')).toContainText('무지개 아래',{timeout:40000});
+    await shot('rainbow');await tap('leaveGame');
+    await tap('map');await page.locator('#routes button').nth(1).tap();
+    await page.tap('#bubbles',{timeout:85000});
+    await page.keyboard.down('Space');await page.waitForTimeout(800);await page.keyboard.up('Space');
+    await expect(page.locator('#gameHint')).toContainText('왕방울을');
+    await shot('soap');
+    await page.keyboard.press('ArrowLeft');await page.keyboard.press('Enter');
+    await expect(page.locator('#gameHint')).toContainText('쓸거나');
+    await tap('leaveGame');await expect(page.locator('#action')).toHaveText('나뭇잎 연주');
+    expect(errors).toEqual([]);
+  });
   test('Somi’s house lets visitors play offline, grow flowers and keep a new outfit',async({page,context})=>{
     test.setTimeout(process.env.CI?360000:240000);
     const errors=[];
@@ -335,6 +366,9 @@ test.describe('lake at 320px',()=>{
     await play('주방','간식 먹기');
     await choose('다른 간식');await choose('한 입 더');
     await expect(playing).toContainText('딸기');
+    await tap('packLunch');await tap('food2');await tap('cell0');await tap('food0');await tap('cell4');
+    await tap('lid');await tap('leaveGame');
+    await expect(playing).toContainText('딸기');
     await tap('playEnd');
     await play('거실','TV 보기');
     await choose('다음 채널');await expect(playing).toContainText('달나라');
@@ -367,6 +401,10 @@ test.describe('lake at 320px',()=>{
     await context.setOffline(true);await page.reload();await entry(page);
     await context.setOffline(false);await start(page);
     await expect.poll(pinkHood).toBe(true);
+    await tap('picnic');await tap('openLunch');
+    await expect(page.locator('#cell0')).toHaveAccessibleName('1번 쿠키');
+    await expect(page.locator('#cell4')).toHaveAccessibleName('5번 딸기');
+    await tap('leaveGame');
     expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('gwanggyo-lake.house.v1')))).toEqual({v:1,outfit:3,water:3});
     expect(await read(page)).toEqual(previous);
     expect(errors).toEqual([]);

@@ -288,5 +288,15 @@
     "scope": ["site/index.html", "site/games/gwanggyo-lake/", "scripts/browser/", "scripts/gwanggyo-lake.test.cjs", "scripts/lake-live.cjs", "docs/gwanggyo-lake.md", "docs/gwanggyo-social.md"],
     "acceptance": ["시작 시 빈 닉네임 입력란과 추천, 기본 1번 호수 입장, 혼자 걷기 선택 제거", "입장 전과 만석·오프라인·퇴장 시 공원 조작 차단, 재접속과 방 변경 지원", "키보드와 320px 터치로 입장, 두 사람의 이름표, 솜이네 집 복귀 및 기존 저장 확인"],
     "evidence": "docs/gwanggyo-lake.md#함께-걷기"
+  },
+  {
+    "id": "GL-116",
+    "title": "광교호수공원 · 솜토끼 숨바꼭질, 왕비눗방울, 무지개 보트와 소풍 도시락",
+    "state": "done",
+    "kind": "code",
+    "dependsOn": ["GL-115"],
+    "scope": ["site/games/gwanggyo-lake/", "workers/lake/", "scripts/", "docs/gwanggyo-lake.md", "docs/gwanggyo-lake-expansion.md", "output/pdf/gwanggyo-park-play.pdf"],
+    "acceptance": ["320px 터치와 키보드로 네 놀이 시작·종료와 기존 산책 복귀", "두 세션의 동의와 역할 교대, 중단, 장난, 방울 터뜨리기, 조종과 분수, 주문 전달 확인", "식탁에서 만든 도시락을 기존 옷·꽃·랜턴과 별도 저장 후 데크에서 복원", "Worker와 Pages 배포 및 공개 게임에서 실제 두 세션 확인"],
+    "evidence": "docs/gwanggyo-lake.md#공원-놀이-네-가지"
   }
 ]

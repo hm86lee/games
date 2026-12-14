@@ -103,7 +103,7 @@ export function together(view,refresh,notice,event){
       joined=performance.now();
       if(sid){
         offset=msg.now-joined;
-        send('join',Number(!!view.quiet),chosen);
+        send('join',Number(!!view.quiet),chosen,1);
       }
       msg.peers.forEach(pose);
       distinguish();
@@ -135,6 +135,7 @@ export function together(view,refresh,notice,event){
         notice(label(peers.get(id))+' 님이 손을 흔들어요!');
       }else if(msg.type==='leave'){
         if(msg.sid&&msg.sid!==peers.get(id)?.sid)return;
+        event(msg);
         const leaving=peers.get(id);
         if(peers.delete(id)){distinguish();notice(label(leaving)+' 님이 산책을 마쳤어요.');}
       }else return;

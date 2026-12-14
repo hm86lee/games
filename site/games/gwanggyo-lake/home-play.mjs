@@ -73,6 +73,7 @@ export function homePlay(view,$,sound,notice,goInside,svg){
       }
     }
     choices.hidden=!choices.childElementCount;
+    $('packLunch').hidden=!(a?.kind==='snack'||h&&!a&&!h.pending&&atRoom(roomAt(h.p)).some(s=>s.kind==='snack'));
     $('zoom').hidden=$('backToLake').hidden=!h||!!a;
     $('photo').hidden=a?.kind==='toilet';
     status.hidden=end.hidden=!a;

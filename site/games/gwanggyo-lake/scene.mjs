@@ -10,6 +10,8 @@ import {evening} from './evening.mjs';
 import {sky,water} from './water.mjs';
 import {apartment} from './apartment.mjs';
 import {outfits} from './home-play.mjs';
+import {playScenes} from './play-scenes.mjs';
+import {BOAT,HIDE} from './outings.mjs';
 
 function duck(scene,baby) {
   const root=new T.Group(), head=new T.Group();
@@ -245,7 +247,7 @@ export async function makeScene(canvas,prefs) {
       item.material.clippingPlanes=[cutoff];
     }
   });
-  const u=lake.uniforms,effects=evening(scene);
+  const u=lake.uniforms,effects=evening(scene),games=playScenes(scene);
   const {scene:model}=await new GLTFLoader().loadAsync('./courier.glb');
   const local=courier(scene,model,{prefs}),drawNames=nameTags();
   const {actor,lamp,pose}=local;
@@ -296,6 +298,10 @@ export async function makeScene(canvas,prefs) {
     if(!hit)return;
     return point(angle(hit.point),clamp(Math.hypot(hit.point.x,hit.point.z),29.8,34.22));
   }
+  function prop(x,y){
+    ray.setFromCamera({x:2*x/canvas.clientWidth-1,y:1-2*y/canvas.clientHeight},camera);
+    return games.props.findIndex(obj=>ray.intersectObject(obj,true)[0]?.distance<13);
+  }
   let time=0,flash=0,wave=0,age=3,lastMirror=-1,lit=0;
   function ripple(site=2,n) {
     if(site===1)effects.note(n);
@@ -341,9 +347,10 @@ export async function makeScene(canvas,prefs) {
     }
     const now=view.party.now();
     const mood=who=>who.pair?{i:-1,t:(now-who.pair.at)/1000,pair:who.pair,side:who.side}:who.feeling?{i:who.feeling.i,t:(now-who.feeling.at)/1000}:null;
-    pose(dt,time,walking,seated&&!view.intro,wave,mood(view),reduced);
+    const riding=view.game?.kind===BOAT;
+    pose(dt,time,walking,riding||seated&&!view.intro,wave,mood(view),reduced);
     highlight.visible=false;
-    pool.visible=!seated;
+    pool.visible=!seated&&!riding;
     pool.material.opacity=.4+flash*.45;
     for(const [id,guest] of guests)if(!peers.has(id)){
       guest.actor.visible=false;
@@ -374,7 +381,7 @@ export async function makeScene(canvas,prefs) {
       if(peer===view.selected){
         highlight.visible=true;highlight.position.set(pos.x,deck+.023,pos.z);
       }
-      if(root.visible)guest.pose(dt,time,peer.walking,peer.seated,Math.max(0,(peer.waveUntil-performance.now())/1000),
+      if(root.visible)guest.pose(dt,time,peer.walking,peer.seated||riding&&peer===view.partner,Math.max(0,(peer.waveUntil-performance.now())/1000),
         dx*dx+dz*dz<225?mood(peer):null,reduced);
     }
     effects.update(view,dt,time,now,actor,guests);
@@ -416,7 +423,7 @@ export async function makeScene(canvas,prefs) {
       camera.position.set(1,8,19);
       target.set(23,-4,-21);
       camera.near=.2;
-    }else if(view.pair&&view.pair.kind!==WALK){
+    }else if(view.pair&&view.pair.kind!==WALK&&view.pair.kind<HIDE){
       const a=view.pair.kind===SIT?0:view.pair.center;
       const center=view.pair.kind===SIT?{x:-2.75,z:30.88}:point(a,32.65);
       const dist=camera.aspect<.82?5.35:view.pair.kind===PHOTO?3.65:4.05;
@@ -451,15 +458,17 @@ export async function makeScene(canvas,prefs) {
       // Look beyond the canopy at the three instrument ripples.
       camera.fov=51;
     }else camera.fov=camera.aspect<.82?66:57;
+    games.frame(view,camera,target,actor,guests,now,time);
     if(!view.intro&&camera.view?.enabled)camera.clearViewOffset();
     camera.updateProjectionMatrix();
     camera.lookAt(target);
     camera.updateMatrixWorld();
+    if(dt>0&&view.game?.kind===HIDE)games.project(camera,view);
     if(dt>0)drawNames(view,camera,local,guests);
     camera.getWorldDirection(forward);
     cutoff.setFromNormalAndCoplanarPoint(forward,camera.position);
     if(mode==='leaves')cutoff.constant-=4;
-    if(mode!=='reflection'&&mode!=='leaves')cutoff.constant-=camera.position.distanceTo(target)-(view.pair?.kind===PHOTO?.45:1.28);
+    if(!riding&&mode!=='reflection'&&mode!=='leaves')cutoff.constant-=camera.position.distanceTo(target)-(view.pair?.kind===PHOTO?.45:1.28);
     lit=s.lit?Math.min(1,lit+(reduced?1:dt*1.25)):0;
     u.lit.value=lit;
     u.time.value=time;
@@ -480,9 +489,17 @@ export async function makeScene(canvas,prefs) {
       const w=landscape?1920:1080,h=landscape?1080:1920;
       renderer.setSize(w,h,false);camera.aspect=w/h;lake.resize(w,h);
       view.changed=true;draw(0,view,s);
-      canvas.toBlob(receive,'image/png');
+      const film=document.getElementById('film');
+      if(film){
+        const photo=document.createElement('canvas');
+        photo.width=w;photo.height=h;
+        const ctx=photo.getContext('2d');
+        ctx.drawImage(canvas,0,0);
+        ctx.drawImage(film,0,0,w,h);
+        photo.toBlob(receive,'image/png');
+      }else canvas.toBlob(receive,'image/png');
     }catch{receive(null);}
     finally{resize();view.changed=true;lastMirror=-1;}
   }
-  return {capture,draw,floor,pick,ripple,greet(){wave=2;},wind(){flash=1;lastMirror=-1;},touch(i){u.selected.value=(i+.5)/6;u.pulse.value=1;}};
+  return {capture,draw,floor,prop,pick,ripple,greet(){wave=2;},wind(){flash=1;lastMirror=-1;},touch(i){u.selected.value=(i+.5)/6;u.pulse.value=1;}};
 }

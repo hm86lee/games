@@ -45,6 +45,11 @@
       <button id="reply" class="glass" hidden data-icon="hand"></button>
       <div id="notice" class="glass" role="status" hidden></div>
       <button id="visit" class="glass" data-icon="home" hidden title="솜이네 놀러가기 (V)" aria-keyshortcuts="V">솜이네 놀러가기</button>
+      <div id="outings" class="glass" hidden aria-label="공원 놀이">
+        <button id="findBun">숨바꼭질</button><button id="bubbles">왕비눗방울</button>
+        <button id="sail">무지개 보트</button><button id="picnic">도시락</button>
+      </div>
+      <button id="packLunch" class="glass" hidden>도시락 꾸미기</button>
       <div id="activities" class="glass" aria-live="polite" hidden></div>
       <div id="playing" class="glass" role="status" hidden></div>
       <div class="glass actions">
@@ -59,6 +64,14 @@
       </div>
     </footer>
   </main>
+  <dialog id="outing" aria-labelledby="gameTitle">
+    <div class="bar glass" id="playTop"><strong id="gameTitle"></strong><button id="snap" hidden>사진</button><button id="leaveGame">산책 계속</button></div>
+    <div id="field"></div>
+    <div id="playBar" class="glass">
+      <div id="gameHint" role="status"></div>
+      <div id="commands"></div>
+    </div>
+  </dialog>
   <dialog id="welcome" aria-labelledby="welcomeTitle">
     <div class="bar">
       <div>
@@ -145,10 +158,14 @@
         <p>힐스테이트 광교 수변길에서 ‘솜이네 놀러가기’를 누르거나 V 키를 눌러요. 산책방은 집에서 나오면 다시 연결돼요.</p>
         <p>방향키 또는 WASD로 걷기 · Q/E로 회전<br>M 지도 · L 랜턴 · Enter 행동 · Esc 취소</p>
         <p>P 산책방 바꾸기 · H 손 흔들기 · F 친구 선택</p>
+        <h3>혼자서도 둘이서도</h3>
+        <p>전망 데크에선 숨바꼭질과 보트, 도시락을 즐겨요. 학교 앞에선 비눗방울을 불어요. 같은 장소에 있는 친구를 누르고 ‘함께 놀기’를 고르면 둘이 할 수 있어요.</p>
+        <p>숨바꼭질은 좌우 키로 고르고 Enter로 찾아요. 비눗방울은 Space를 눌렀다 떼고 방향키로 골라 Enter로 터뜨려요. 보트는 좌우 키로 운전하고 Space로 분수를 켜요.</p>
       </div>
       <div id="houseHelp" hidden>
         <h3>솜이네 집 둘러보기</h3>
         <p>가구를 직접 누르거나 방에 들어가 활동을 골라요. 발코니에서 꽃을 피우면 드레스룸에 토끼 옷이 생겨요!</p>
+        <p>주방에서 도시락을 꾸미고 뚜껑을 닫아 보세요. 전망 데크에 다시 가면 내가 만든 도시락을 열 수 있어요.</p>
         <p>방향키 또는 WASD로 걷기 · M 방 찾아가기<br>Z 시점 바꾸기 · Enter 첫 활동 · Tab 다른 활동 선택<br>Esc 활동 끝내기 · 활동 밖에서 Esc 수변길로 돌아가기</p>
       </div>
       <p id="saveStatus"></p>

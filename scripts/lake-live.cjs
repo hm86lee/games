@@ -67,6 +67,12 @@ const preview=process.argv.includes('--preview');
     await checkNames(a,b);
     console.log('Two independent sessions joined room 3.');
     await shot(a,'together');await shot(b,'touch');
+    if(process.argv.includes('--games')){
+      await checkGames(a,b,shot);
+      expect(errors).toEqual([]);
+      console.log('All four park games verified',preview?'with local release':'on Pages');
+      return;
+    }
     if(social){
       await playTogether(a,b,shot,count,choose);
       expect(errors).toEqual([]);
@@ -111,6 +117,56 @@ const preview=process.argv.includes('--preview');
   }
 })().catch(error=>{console.error(error);process.exitCode=1;});
 
+async function checkGames(a,b,shot){
+  const left=a.page,right=b.page;
+  let last=0;
+  async function agree(name){
+    const delay=last+4400-Date.now();
+    if(delay>0)await left.waitForTimeout(delay);
+    await left.keyboard.press('f');
+    await left.click('#more',{timeout:8000});
+    await left.locator('#choices').getByRole('button',{name,exact:true}).click({timeout:10000});
+    last=Date.now();
+    await right.tap('#accept',{timeout:12000});
+    for(const p of [left,right])await expect(p.locator('#gameTitle')).toHaveText(name,{timeout:12000});
+  }
+  async function stop(){
+    await left.keyboard.press('Escape');
+    await expect(right.locator('#outing')).toBeHidden({timeout:10000});
+  }
+  await agree('숨바꼭질');
+  await left.click('#spot2');await left.click('#confirmSpot');
+  await expect(right.locator('#spot2')).toBeVisible();
+  await left.click('#spot0');await expect(right.locator('#spot0')).toHaveText('달칵!');
+  await right.tap('#spot2');await expect(left.locator('#gameHint')).toContainText('찾았다');
+  await shot(b,'live-bunny');
+  await right.tap('#swapRole');await left.click('#swapRole');
+  await expect(left.locator('#counting')).toBeVisible();await stop();
+  console.log('Hiding, trick, reveal and role change passed.');
+  await agree('도시락 가게');
+  await right.tap('#food2');await left.click('#food2');await left.click('#cell1');await left.click('#lid');
+  await expect(right.locator('#cell1')).toHaveAccessibleName('2번 쿠키');
+  await right.tap('#cell1');await expect(left.locator('#cell1')).toBeDisabled();
+  await stop();console.log('Lunch order and delivery passed.');
+  await agree('무지개 보트');
+  await left.click('#steer0');await right.tap('#spray');
+  await expect(right.locator('#gameHint')).toContainText('무지개 아래',{timeout:45000});
+  await shot(b,'live-boat');await stop();
+  console.log('Boat and fountain passed.');
+  await Promise.all([left,right].map(async p=>{
+    await p.click('#map');await p.locator('#routes button').nth(1).click();
+    await expect(p.locator('#bubbles')).toBeVisible({timeout:70000});
+  }));
+  await left.waitForTimeout(800);await agree('왕비눗방울');
+  await left.keyboard.down('Space');await left.waitForTimeout(900);await left.keyboard.up('Space');
+  await expect(right.locator('#gameHint')).toContainText('왕방울을');
+  await right.waitForTimeout(700);await shot(b,'live-soap');
+  await right.touchscreen.tap(160,235);
+  await expect(left.locator('#gameHint')).toContainText('친구가 방울');
+  await right.close();
+  await expect(left.locator('#outing')).toBeHidden({timeout:20000});
+  console.log('Bubble split and live socket departure passed.');
+}
 async function checkNames(a,b){
   for(const [client,self,other] of [[a,'노을토끼','물빛수달'],[b,'물빛수달','노을토끼']]){
     await expect(client.page.locator('#nametags [data-self=true]')).toHaveText(self);

@@ -1,6 +1,8 @@
 // All presence lives on the sockets. No database rows or user profiles.
 import {actions,begin,journey,packet,WALK,PHOTO,SIT} from '../../site/games/gwanggyo-lake/duet.mjs';
 import {nickname} from '../../site/games/gwanggyo-lake/nickname.mjs';
+import {HIDE,initial,change,siteFor} from '../../site/games/gwanggyo-lake/outings.mjs';
+import {nearby} from '../../site/games/gwanggyo-lake/walk.mjs';
 
 const origin='https://hm86lee.github.io';
 const capacity=8;
@@ -59,6 +61,7 @@ function both(room,ids){
 function save(m){m.ws.serializeAttachment(m.s);}
 function validPair(room,a,b,kind){
   if(!a?.social||!b?.social||!allowed(a,b)||b.quiet||a.p?.[3]!==0||b.p?.[3]!==0||distance(a,b)>5)return false;
+  if(kind>=HIDE)return [a,b].every(s=>s.games&&nearby({x:s.p[0],z:s.p[1]})===siteFor(kind));
   // The strip in front of the bench has no radial exit.
   if([a,b].some(({p:[x,z]})=>z>0&&z<3025&&x>-465&&x<-92))return false;
   return kind!==SIT||[a,b].every(({p:[x,z]})=>Math.abs(Math.atan2(x,z))<.155)
@@ -78,10 +81,11 @@ function retract(room,ask,reason){
   }
 }
 function start(room,pair){
+  if(pair.kind>=HIDE)pair.game=initial(pair.kind,pair.at);
   for(const m of both(room,pair.ids)){
     delete m.s.ask;m.s.pair=pair;save(m);
   }
-  broadcast(room,{type:'pair',pair},s=>s.social);
+  broadcast(room,{type:'pair',pair},s=>s.social&&(!pair.game||pair.ids.includes(s.sid)));
 }
 function finish(room,pair,now){
   for(const m of both(room,pair.ids)){
@@ -91,7 +95,7 @@ function finish(room,pair,now){
     m.s.p[3]=0;save(m);
     broadcast(room,{type:'pose',...snapshot(m.s)},s=>!s.social);
   }
-  broadcast(room,{type:'end',key:pair.key,now},s=>s.social);
+  broadcast(room,{type:'end',key:pair.key,now},s=>s.social&&(!pair.game||pair.ids.includes(s.sid)));
 }
 // Absolute deadlines survive hibernation. Settle them before accepting any
 // input. Clients also release the UI locally at the same server time.
@@ -134,9 +138,10 @@ export class LakeRoom {
     const a=me.s,[op,value,target]=cmd;
     if(op==='join'&&!a.social&&!a.p&&a.sid&&index(value,2)){
       a.social=true;a.quiet=!!value;
+      a.games=cmd[3]===1;
       // Older clients only supply the quiet flag. Invalid labels fall back to coat colour.
       a.nick=nickname(cmd[2]);
-      const pairs=room.filter(m=>m.s.pair?.ids[0]===m.s.sid&&m.s.pair).map(m=>m.s.pair);
+      const pairs=room.filter(m=>m.s.pair?.ids[0]===m.s.sid&&m.s.pair&&!m.s.pair.game).map(m=>m.s.pair);
       send(me,{type:'clock',now,pairs,nick:a.nick,light:glowState(lights(room))});
       a.light=lights(room);
       return;
@@ -144,7 +149,21 @@ export class LakeRoom {
     if(!a.social||!a.p)return;
     const b=target&&room.find(m=>m.s.sid===target&&m!==me&&m.s.p&&m.ws.readyState===1)?.s;
     const fail=()=>send(me,{type:'unavailable'});
-    if(op==='wind'&&index(value,7)&&value>0){
+    if(op==='play'){
+      const pair=a.pair;
+      if(!pair?.game||pair.key!==target||cmd[3]!==(pair.rev??0))return;
+      const side=pair.ids.indexOf(a.sid);
+      const game=change(pair.game,side,value,now);
+      if(!game)return;
+      const members=both(room,pair.ids);
+      if(members.some(m=>m?.s.pair?.key!==target))return;
+      if(game.lead!==pair.game.lead||game.at!==pair.game.at)pair.rev=(pair.rev||0)+1;
+      pair.game=game;
+      for(const m of members){
+        m.s.pair=pair;save(m);
+        send(m,{type:'play',key:pair.key,game,rev:pair.rev||0});
+      }
+    }else if(op==='wind'&&index(value,7)&&value>0){
       if(now-(a.wind||0)<180)return;
       a.wind=now;
       let light=lights(room);

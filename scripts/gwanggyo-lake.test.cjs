@@ -185,7 +185,7 @@ async function fixture(t){
   t.after(()=>{delete globalThis.WebSocketRequestResponsePair;});
   const sockets=new Set();
   const room=()=>new LakeRoom({getWebSockets:()=>[...sockets],acceptWebSocket:s=>sockets.add(s),setWebSocketAutoResponse(){}});
-  function join(x=0,z=3200,nick){
+  function join(x=0,z=3200,nick,games=false){
     const s={
       readyState:1,log:[],
       serializeAttachment(data){this.data=structuredClone(data);},
@@ -195,11 +195,59 @@ async function fixture(t){
       close(){this.readyState=3;room().depart(this);sockets.delete(this);}
     };
     if(!room().enter(s))return null;
-    s.sid=s.data.sid;s.input('join',0,...(nick===undefined?[]:[nick]));s.input(x,z,314,0);
+    s.sid=s.data.sid;s.input('join',0,...(games?[nick,1]:nick===undefined?[]:[nick]));s.input(x,z,314,0);
     return s;
   }
   return {join,pass:n=>now+=n};
 }
+
+test('private outings enforce location, role, single trick, consent and stale round checks',async t=>{
+  const {HIDE,SOAP}=await import('../site/games/gwanggyo-lake/outings.mjs');
+  const {join,pass}=await fixture(t);
+  const a=join(0,3200,'나무',true),b=join(110,3200,'물결',true),old=join(201);
+  a.input('ask',HIDE,old.sid);assert.ok(!old.data.ask);
+  a.input('ask',SOAP,b.sid);assert.ok(!a.data.ask);
+  a.input('ask',HIDE,b.sid);const key=a.data.ask.key;b.input('answer',1,key);
+  const game=()=>b.data.pair.game;
+  const late=join(202,3200,'고래',true);
+  assert.deepEqual(late.log.find(m=>m.type==='clock').pairs,[]);
+  b.input('play',1,key,0);assert.equal(game().spot,-1);
+  a.input('play',1,key,0);assert.equal(game().spot,1);
+  a.input('play',1,key,0);assert.equal(game().trick,-1);
+  a.input('play',0,key,0);a.input('play',2,key,0);assert.equal(game().trick,0);
+  b.input('play',1,key,0);assert.equal(game().won,true);
+  a.input('play',99,key,0);assert.equal(game().lead,0);
+  b.input('play',99,key,0);assert.equal(game().lead,1);
+  b.input('play',2,key,0);assert.equal(game().spot,-1);
+  b.input('play',2,key,1);assert.equal(game().spot,2);
+  assert.ok(!late.log.some(e=>e.type==='play'||e.type==='pair'));
+  a.close();assert.ok(!b.data.pair);pass(5000);
+});
+
+test('soap bursts, boat crossing and lunch layouts are bounded and reproducible',async()=>{
+  const {SOAP,BOAT,BOX,initial,change,underArch,unpack,course}=await import('../site/games/gwanggyo-lake/outings.mjs');
+  let g=initial(SOAP,0);
+  g=change(g,0,2,1000);
+  assert.ok(!change(g,0,5,2000));
+  g=change(g,1,5,2100);assert.equal(g.popped,32);
+  g=change(g,1,2,2200);assert.equal(g.popped,63);
+  let boat=initial(BOAT,0);
+  assert.ok(!change(boat,1,-1,100));
+  boat=change(boat,0,-1,500);boat=change(boat,1,2,800);
+  assert.ok(underArch(boat,course*.32));assert.ok(!underArch(boat,course*.8));
+  assert.ok(!change(boat,1,99,900));
+  boat=change(change(boat,1,99,course+20),0,99,course+500);
+  assert.equal(boat.lead,1);
+  const lunch=change(initial(BOX,0),1,3,100);
+  const cells=[1,0,2,0,3,0,0,0,0];
+  assert.ok(!change(lunch,0,[3],110));assert.ok(!change(lunch,1,cells,120));
+  assert.ok(!change(lunch,0,Array(9).fill(2),120));
+  const ready=change(lunch,0,cells,130);
+  assert.equal(change(ready,1,4,200).eaten,16);
+  assert.deepEqual(unpack(JSON.stringify({version:1,cells})),cells);
+  assert.equal(unpack(JSON.stringify({version:2,cells})),null);
+  assert.equal(unpack('bad'),null);
+});
 
 test('nicknames are session labels only, checked on join and omitted from motion updates',async t=>{
   const {nickname}=await import('../site/games/gwanggyo-lake/nickname.mjs');

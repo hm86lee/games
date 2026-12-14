@@ -1,6 +1,7 @@
 import {actions,sample,SIT,PHOTO,WALK} from './duet.mjs';
 import {places,nearby,delta} from './walk.mjs';
 import {label} from './together.mjs';
+import {HIDE,siteFor} from './outings.mjs';
 
 const $=id=>document.getElementById(id);
 export function partners(view,halt,notice,sound,close,capture){
@@ -69,6 +70,7 @@ export function partners(view,halt,notice,sound,close,capture){
       if(who)Object.assign(who,{pair:null,seated:false,walking:false});
     }
     if(active===pair){
+      if(pair.game)view.outings.leave();
       active=ask=null;
       view.partner=null;
       halt();view.changed=true;
@@ -88,6 +90,7 @@ export function partners(view,halt,notice,sound,close,capture){
   }
   function event(msg){
     if(msg.type==='clear'){
+      if(active?.game)view.outings.leave();
       pairs.clear();ask=active=null;
       if(view.pair){
         view.pair=view.partner=null;view.seated=view.walking=false;halt();
@@ -119,7 +122,10 @@ export function partners(view,halt,notice,sound,close,capture){
         render();
       }
       apply(pair,net.now());
+      if(pair.game&&active===pair)view.outings.begin(pair.kind,pair);
     }
+    if(msg.type==='play'&&active?.game&&msg.key===active.key)view.outings.sync(msg);
+    if(msg.type==='leave'&&active?.game&&active.ids.includes(msg.sid))finish(active.key,net.now());
     if(msg.type==='end')finish(msg.key,msg.now);
   }
   function tick(dt){
@@ -184,7 +190,9 @@ export function partners(view,halt,notice,sound,close,capture){
     if(!p)return;
     Array.from($('choices').children).forEach((b,i)=>{
       b.disabled=disabled||view.seated||p.seated||p.walking||!!p.pair||!!ask||
+        i>=HIDE&&(nearby(view.p)!==siteFor(i)||nearby(p)!==siteFor(i))||
         i===SIT&&(nearby(view.p)!==0||nearby(p)!==0);
+      if(i>=HIDE)b.hidden=nearby(view.p)!==siteFor(i);
     });
   }
   return {event,stop,propose,tick,choices,refresh,get busy(){return !!ask||!!active;}};

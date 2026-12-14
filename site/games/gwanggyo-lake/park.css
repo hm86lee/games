@@ -216,3 +216,53 @@ footer:has(#social:not([hidden])) :is(.actions,#notice,#reply),footer:has(#invit
   #destinations button{font-size:13px}
   #visit{min-height:44px;font-size:14px}
 }
+/* Location-specific play tools keep the main row available. */
+#outings,#packLunch{border-radius:26px;padding:3px;background:#16464aee;border-color:#ffe6b6;display:flex;gap:2px}
+#outings button,#packLunch{font-size:14px;padding-inline:15px;white-space:nowrap}
+#outings button+button{border-left:1px solid #fff3}
+#outings[data-site="0"] #bubbles,#outings[data-site="1"] button:not(#bubbles),
+#social:not([hidden])~#outings,#invitation:not([hidden])~#outings,.atPlay main,.atPlay #nametags{display:none}
+#outing{width:100vw;max-width:none;height:100dvh;max-height:none;inset:0;padding:0;border:none;border-radius:0;background:transparent;backdrop-filter:none;box-shadow:none;margin:0;overflow:hidden}
+#outing::backdrop{background:transparent}
+#field{position:absolute;inset:0;touch-action:none}
+#playTop,#playBar{position:absolute;z-index:1;left:50%;transform:translateX(-50%);width:min(94%,465px);padding:4px 7px;border-radius:24px;text-align:center}
+#playTop{top:max(9px,env(safe-area-inset-top));padding-left:15px}
+#playTop strong{font-size:16px;color:#ffe2a1}
+#playTop button,#commands button{font-size:14px;background-color:#ffffff16;padding-inline:13px;white-space:nowrap}
+#playBar{bottom:max(10px,env(safe-area-inset-bottom));padding:10px}
+#gameHint{font-size:14px;line-height:1.45;word-break:keep-all}
+#commands{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+#commands:not(:empty){margin-top:8px}
+#commands button.gold,#commands button[aria-pressed=true]{background:#ffce79;color:#253047}
+#commands #blow{width:min(84%,215px);touch-action:none;min-height:55px;font-size:17px}
+#commands #blow:active{background:#a0f3df}
+#commands button:disabled{opacity:.65}
+.spot{position:absolute;transform:translate(-50%,-50%);width:min(28vw,38vh);height:min(32vw,36vh);color:white;text-shadow:0 2px 5px #34253c;font-size:16px}
+.spot:active,.spot.marked{transform:translate(-50%,-50%);outline:3px dashed #ffef98;background:#ffd23c40}
+#counting{position:absolute;inset:0;background:linear-gradient(#77455d,#263a59);display:grid;place-content:center;justify-items:center;font-weight:bold}
+#counting span{font-size:80px}
+#film{cursor:pointer;touch-action:none}
+.game9{display:grid;place-items:center;background:linear-gradient(#23182e36,#1136476b);padding-bottom:55px}
+.game9:has(#lunchbox,#openLunch)::before{content:'';position:absolute;width:min(97vw,65vh,420px);aspect-ratio:1;pointer-events:none;background-color:#ffe2ac;background-image:repeating-linear-gradient(90deg,#df61584d 0 17px,transparent 17px 34px),repeating-linear-gradient(#dd685d66 0 17px,transparent 17px 34px);box-shadow:0 6px 24px #36202c59;transform:rotate(4deg);border-radius:9px;border:3px dashed #fff3da}
+#openLunch{position:relative;border:6px double #ffe2a3;box-shadow:0 10px #803d36,0 18px 24px #4d2e3494,inset 0 0 0 6px #cc5a48;width:min(73vw,50vh,322px);aspect-ratio:1.2;border-radius:26px;background:linear-gradient(90deg,transparent 41%,#ffcf76 41% 59%,transparent 59%),linear-gradient(#fa9666,#c74643);font-size:18px;flex-direction:column;color:#fff6de;text-shadow:0 2px 4px #873a32,0 0 6px #873a32}
+#openLunch::before{content:'🐰';font:52px/1.1 "Segoe UI Emoji","Apple Color Emoji",sans-serif}
+#lunchbox{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:4px;width:min(78vw,54dvh,340px);aspect-ratio:1;padding:11px;background:#904332;border:5px solid #ef9462;outline:3px solid #ffe8a8;border-radius:28px;box-shadow:0 12px 0 #72342b,0 20px 30px #29182161;transform:rotate(-1deg)}
+#lunchbox button{min-width:0;min-height:0;background:#ffe7bb;box-shadow:inset 0 4px 0 #e5b685;border-radius:23%;font-size:min(12vw,8vh,47px);font-family:"Segoe UI Emoji","Apple Color Emoji",sans-serif}
+#lunchbox button:focus-visible{outline:4px solid #3ed6cd;outline-offset:-4px}
+@media(max-width:460px),(max-height:480px){
+  #outings button,#playTop button,#commands button{font-size:13px;padding-inline:9px}
+  #playBar{padding:7px}
+  #gameHint{font-size:13px}
+  #playTop strong{font-size:14px}
+  #playBar:has(#food1) #commands button{padding-inline:6px;font-size:12px}
+}
+@media(max-height:480px){
+  #playTop{top:4px;padding-block:1px}
+  #playBar{bottom:4px;padding-block:4px}
+  #commands:not(:empty){margin-top:2px}
+  .game9{padding-bottom:26px}
+  #lunchbox{width:min(74vw,48dvh);padding:5px}
+  footer:has(#outings:not([hidden])){gap:4px}
+  #outings:not([hidden])~.actions button{min-height:40px}
+  footer:has(#outings:not([hidden])) #notice{display:none}
+}
