@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -30,7 +30,7 @@ jobs:
       - run: npm run build
       - run: npm test
         if: matrix.shard == 1
-      - run: npm run test:browser -- --shard=${{ matrix.shard }}/4
+      - run: npm run test:browser -- --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=line
       - name: Save browser failure traces
         if: failure()
         uses: actions/upload-artifact@v6

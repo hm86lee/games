@@ -315,7 +315,7 @@
     "state": "done",
     "kind": "code",
     "dependsOn": ["GL-117"],
-    "scope": ["site/games/gwanggyo-lake/", "workers/lake/", "scripts/", "docs/gwanggyo-social.md"],
+    "scope": ["site/games/gwanggyo-lake/", "workers/lake/", "scripts/", "docs/gwanggyo-social.md", ".github/workflows/verify.yml", "docs/ai-harness.md"],
     "acceptance": ["관찰자 화면에서 혼자 또는 둘이 탄 배의 이동·조향·하선과 공원 놀이 확인", "침대와 가구 위치에 맞는 친구의 동작, 종료·늦은 입장·재접속·퇴장 확인", "화장실과 숨은 정답, 개인 저장 보호 및 이전 통신 호환", "320px 터치와 키보드, Worker 및 Pages 배포 후 공개 검증"],
     "evidence": "docs/gwanggyo-social.md#친구의-활동-보기"
   }
