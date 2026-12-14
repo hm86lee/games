@@ -153,3 +153,20 @@ footer:has(#social:not([hidden])) :is(.actions,#notice,#reply),footer:has(#invit
 #shared{font-size:13px;color:#97f4db}
 #invitation:has(#pose0){width:min(390px,100vw - 20px)}
 #invitation:has(#pose0) button{min-width:50px;padding:0 7px;font-size:12px}
+
+#visit{min-height:51px;padding:0 21px 0 17px;gap:11px;background:linear-gradient(120deg,#235c58,#1d4049);border:1px solid #ffe6b6;box-shadow:0 4px 18px #27122e52,inset 0 1px #fff3}
+#visit svg{color:#ffcf79}
+#visit::after{content:'';width:7px;height:7px;border:solid #ffdf9a;border-width:2px 2px 0 0;transform:rotate(45deg)}
+#visit:hover{background:#316960}
+#social:not([hidden])~#visit,#invitation:not([hidden])~#visit{display:none}
+#destinations{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:14px 0 10px}
+#destinations button{border-radius:14px;padding:0 3px;font-size:14px;background:#ffffff12}
+#destinations button:hover{background:#47716d}
+#destinations button[aria-current=true]{color:var(--ink);background:var(--honey)}
+#zoom svg{width:21px;height:21px}
+@media(max-width:395px),(max-height:480px){
+  #zoom,#backToLake{padding:0 9px;font-size:13px;white-space:nowrap}
+  #zoom svg,#backToLake svg{display:none}
+  #destinations button{font-size:13px}
+  #visit{min-height:44px;font-size:14px}
+}

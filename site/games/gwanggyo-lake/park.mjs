@@ -1,5 +1,5 @@
 import * as T from '../school-days/vendor/three.module.min.js';
-import { deck, point, places } from './walk.mjs';
+import { deck, point, places, towers } from './walk.mjs';
 
 const tau=2*Math.PI;
 const up=new T.Vector3(0,1,0);
@@ -183,8 +183,8 @@ export function park(scene) {
     }
     return at;
   }
-  for(let i=0;i<6;i++){
-    const a=2.04+i*.171, {x,z}=point(a,43+(i%2)*1.7);
+  for(const [i,a] of towers.entries()){
+    const {x,z}=point(a,43+(i%2)*1.7);
     const h=[17.5,20.5,22.5,23,20,17][i];
     const f=building(x,z,-.44,4.86,h,4.63,0xffe3cf,windows(6,Math.round(h*1.34)));
     for(let s=-1;s<=1;s++)f(0xe4d5c9,s*1.76,h*.5,2.36,.16,h,.31);

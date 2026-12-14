@@ -52,6 +52,64 @@ test('walk from home, wind, sit, save a real photo and reopen offline by keyboar
   expect(errors).toEqual([]);
 });
 
+test('keyboard visit from Hillstate pauses the lake room and returns to the same deck',async({page})=>{
+  test.setTimeout(process.env.CI?180000:105000);
+  const errors=[],joins=[],poses=[];
+  page.on('pageerror',err=>errors.push(err.message));
+  await page.routeWebSocket('wss://lake.tiny-playground-kr.workers.dev/v1/*',socket=>{
+    joins.push(socket.url());
+    socket.onMessage(data=>{
+      if(data==='ping')return socket.send('pong');
+      const p=JSON.parse(data);
+      if(Number.isInteger(p[0]))poses.push(p);
+    });
+    socket.send(JSON.stringify({type:'hello',id:1,peers:[]}));
+  });
+  await page.goto(path);await ready(page);
+  const press=key=>page.keyboard.press(key);
+  const visit=page.getByRole('button',{name:'솜이네 놀러가기'});
+  await expect(visit).toBeHidden();
+  await press('v');await expect(page.locator('#location')).toHaveText('광교호수공원');
+  await press('p');
+  await page.fill('#nickname','노을');
+  await press('Enter');
+  await expect(page.locator('#presence')).toHaveText('1번 호수 · 1명');
+  const chooseFourth=async()=>{
+    await press('m');
+    for(let i=0;i<4;i++)await press('Tab');
+    await press('Enter');
+  };
+  await chooseFourth();
+  await expect(visit).toBeVisible({timeout:process.env.CI?100000:55000});
+  await expect(page.locator('#action')).toHaveText('물빛 만지기');
+  await expect.poll(()=>poses.at(-1)?.[3]).toBe(0);
+  const before=poses.at(-1);
+  await press('v');
+  await expect(page.locator('#location')).toHaveText('솜이네 집');
+  await expect(page.locator('#place')).toHaveText('현관');
+  await expect(page.locator('#friends')).toBeHidden();
+  await press('p');await press('l');
+  await expect(page.locator('dialog')).toBeHidden();
+  await chooseFourth();
+  await expect(page.locator('#place')).toHaveText('솜이 방',{timeout:20000});
+  await page.keyboard.down('ArrowDown');
+  await expect(page.locator('#place')).toHaveText('복도',{timeout:12000});
+  await page.keyboard.up('ArrowDown');
+  await press('z');await expect(page.locator('#zoom')).toHaveText('집 전체 보기');
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  expect(joins).toHaveLength(1);
+  await press('Escape');
+  await expect(page.locator('#place')).toHaveText('힐스테이트 광교 수변길');
+  await expect(page.locator('#presence')).toHaveText('1번 호수 · 1명');
+  expect(joins).toEqual([joins[0],joins[0]]);
+  expect(poses.at(-1)).toEqual(before);
+  expect(poses.every(([x,z])=>Math.hypot(x,z)>2900)).toBe(true);
+  await expect(visit).toBeVisible();
+  await press('Enter');
+  await expect(page.locator('#reflection')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test.describe('lake at 320px',()=>{
   test.use({viewport:{width:320,height:568},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
   test('opt in to a room, find a friend and recover without changing the lantern',async({page})=>{
@@ -137,6 +195,28 @@ test.describe('lake at 320px',()=>{
     for(const [i,name] of [[1,'나뭇잎 연주'],[2,'오리에게 인사'],[3,'물빛 만지기'],[0,'앉아 쉬기']]){
       await go(i);
       await expect(page.locator('#action')).toHaveText(name,{timeout:process.env.CI ? 85000 : 42000});
+      if(i===3){
+        await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
+        await context.setOffline(true);
+        const prior=await read(page);
+        await page.getByRole('button',{name:'솜이네 놀러가기'}).tap();
+        await expect(page.locator('#place')).toHaveText('현관');
+        await expect(page.locator('#lamp')).toBeHidden();
+        // The open part of the rug next to the coffee table in the 320px cutaway.
+        await page.touchscreen.tap(204,336);
+        await expect(page.locator('#place')).toHaveText('거실',{timeout:25000});
+        await page.tap('#zoom');
+        await page.getByRole('button',{name:'방 찾아가기'}).tap();
+        await page.getByRole('button',{name:'솜이 방'}).tap();
+        await expect(page.locator('#place')).toHaveText('솜이 방',{timeout:25000});
+        await page.setViewportSize({width:568,height:320});
+        await page.tap('#zoom');
+        await page.setViewportSize({width:320,height:568});
+        await page.tap('#backToLake');
+        await expect(page.locator('#place')).toHaveText('힐스테이트 광교 수변길');
+        await expect(page.locator('#action')).toHaveText(name);
+        expect(await read(page)).toEqual(prior);
+      }else await expect(page.locator('#visit')).toBeHidden();
       await page.tap('#action');
       if(i===1){
         await page.locator('.keys button').first().tap();

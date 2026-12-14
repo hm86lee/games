@@ -20,7 +20,7 @@
     <header>
       <div class="identity glass">
         <a data-icon="home" aria-label="작은 놀이터로" href="../../index.html"></a>
-        <div><strong>광교호수공원</strong><small id="place"></small></div>
+        <div><strong id="location">광교호수공원</strong><small id="place"></small></div>
       </div>
       <nav class="glass">
         <button id="map" data-icon="map" title="산책 지도 (M)" aria-label="산책 지도"></button>
@@ -45,7 +45,10 @@
       <div id="invitation" class="glass" hidden></div>
       <button id="reply" class="glass" hidden data-icon="hand"></button>
       <div id="notice" class="glass" role="status" hidden></div>
+      <button id="visit" class="glass" data-icon="home" hidden title="솜이네 놀러가기 (V)" aria-keyshortcuts="V">솜이네 놀러가기</button>
       <div class="glass actions">
+        <button id="backToLake" class="gold" data-icon="back" hidden title="수변길로 돌아가기 (Esc)">수변길로 돌아가기</button>
+        <button id="zoom" hidden title="시점 바꾸기 (Z)"></button>
         <button id="lamp" class="gold" data-icon="lamp"><span>랜턴<span id="ticks"></span></span></button>
         <button id="action" data-icon="bench">앉아 쉬기</button>
         <button id="photo" data-icon="camera" aria-label="사진 저장" title="사진 저장"></button>
@@ -68,6 +71,10 @@
       </div>
       <div id="routes"></div>
       <small id="mapHint">장소를 고르면 가까운 길로 걸어가요.</small>
+    </section>
+    <section id="houseMap" hidden>
+      <div id="destinations"></div>
+      <small>방을 고르면 문을 따라 그곳까지 걸어가요.</small>
     </section>
     <section id="together" hidden>
       <div id="naming">
@@ -107,10 +114,18 @@
       <label>바람과 물소리<input id="ambient" type="range" min="0" max="100"></label>
       <label>효과음<input id="effects" type="range" min="0" max="100"></label>
       <label>움직임 줄이기<input id="reduced" type="checkbox"></label>
-      <h3>산책하는 법</h3>
-      <p>바닥을 누르면 그곳까지 걸어요. 화면을 끌어 둘러보고 휠로 거리를 조절해요. 지도에서 가고 싶은 곳을 골라도 돼요.</p>
-      <p>방향키 또는 WASD로 걷기 · Q/E로 회전<br>M 지도 · L 랜턴 · Enter 행동 · Esc 취소</p>
-      <p>P 함께 걷기 · H 손 흔들기 · F 친구 선택</p>
+      <div id="parkHelp">
+        <h3>산책하는 법</h3>
+        <p>바닥을 누르면 그곳까지 걸어요. 화면을 끌어 둘러보고 휠로 거리를 조절해요. 지도에서 가고 싶은 곳을 골라도 돼요.</p>
+        <p>힐스테이트 광교 수변길에서 ‘솜이네 놀러가기’를 누르거나 V 키를 눌러요. 산책방은 집에서 나오면 다시 연결돼요.</p>
+        <p>방향키 또는 WASD로 걷기 · Q/E로 회전<br>M 지도 · L 랜턴 · Enter 행동 · Esc 취소</p>
+        <p>P 함께 걷기 · H 손 흔들기 · F 친구 선택</p>
+      </div>
+      <div id="houseHelp" hidden>
+        <h3>솜이네 집 둘러보기</h3>
+        <p>바닥을 누르거나 지도에서 방을 고르면 걸어가요. 가까이 보기로 바꾸면 카메라가 따라와요.</p>
+        <p>방향키 또는 WASD로 걷기 · M 방 찾아가기<br>Z 시점 바꾸기 · Esc 수변길로 돌아가기</p>
+      </div>
       <p id="saveStatus"></p>
     </section>
   </dialog>

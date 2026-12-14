@@ -248,5 +248,15 @@
     "scope": ["site/games/gwanggyo-lake/", "workers/lake/", "scripts/", "docs/gwanggyo-lake.md", "docs/gwanggyo-social.md"],
     "acceptance": ["1번 호수와 방 선택 화면 모두 닉네임 입력과 검증 지원", "두 화면에서 내 이름과 친구 이름이 움직이는 캐릭터를 따라 표시", "기존 클라이언트와 호환, 재접속·퇴장·중복·숨김·사진과 공개 환경 검증"],
     "evidence": "docs/gwanggyo-lake.md#산책방-닉네임"
+  },
+  {
+    "id": "GL-112",
+    "title": "광교호수공원 · 힐스테이트 광교에서 솜이네 놀러가기",
+    "state": "done",
+    "kind": "code",
+    "dependsOn": ["GL-111"],
+    "scope": ["site/games/gwanggyo-lake/", "scripts/browser/gwanggyo-lake.spec.cjs", "scripts/gwanggyo-lake.test.cjs", "docs/gwanggyo-lake.md"],
+    "acceptance": ["아파트 앞에서만 솜이네 놀러가기 표시, 물빛 만지기 유지", "107㎡ ALT 1 평면도를 바탕으로 현관에서 각 방까지 걸어 다니고 원래 수변길 위치로 복귀", "320px 터치와 키보드로 방문과 복귀, 기존 저장과 오프라인 이용 확인"],
+    "evidence": "docs/gwanggyo-lake.md#솜이네-놀러가기"
   }
 ]

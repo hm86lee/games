@@ -5,13 +5,17 @@ import {socialUI} from './social.mjs';
 import {makeScene} from './scene.mjs';
 import {soundscape} from './sound.mjs';
 import {together,coats} from './together.mjs';
-import {key,readState,wind,pullGesture,angle,delta,nearby,point,places,move,nextStep,clamp} from './walk.mjs';
+import {key,readState,wind,pullGesture,angle,delta,nearby,nearHillstate,point,places,move,nextStep,clamp} from './walk.mjs';
+import {entry,rooms,roomAt,routeInside,stepInside} from './plan.mjs';
 
 const $=id=>document.getElementById(id);
 const icons={
   group:'M10 11a4 4 0 1 0 0-8 4 4 0 1 0 0 8M2 21v-2a6 6 0 0 1 6-5h4a6 6 0 0 1 6 5v2M17 4a4 4 0 0 1 0 7m2 4q4 1 3 6',
   hand:'M6 12V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v6-4a1.5 1.5 0 0 1 3 0v8c0 9-10 9-13 3l-3-5q0-4 4 0M20 3l2 3m-1 3 2 1',
   home:'M3 10 12 3l9 7v10H15v-7H9v7H3Z',
+  back:'M21 12H3m7-7-7 7 7 7',
+  zoom:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6M7 10h6m-3-3v6',
+  fit:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
   map:'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3z M9 2v17m6 3V5',
   mute:'M11 4 5 9H2v6h3l6 5Z M16 9l6 6m0-6-6 6',
   audio:'M11 4 5 9H2v6h3l6 5Z M15 8q4 4 0 8m3-11q7 7 0 14',
@@ -49,8 +53,13 @@ function notice(text,ms=3400){
   if(text)noticeTimer=setTimeout(()=>$('notice').hidden=true,ms);
 }
 function hud(){
+  $('visit').hidden=!!view.home||!!view.dest||!nearHillstate(view.p);
+  if(view.home){
+    $('place').textContent=roomAt(view.home.p);
+    return;
+  }
   const site=nearby(view.p);
-  $('place').textContent=places[site]?.name||'원천호수 산책길';
+  $('place').textContent=places[site]?.name||(nearHillstate(view.p)?places[3].name:'원천호수 산책길');
   $('ticks').textContent=save.ticks+' / 6';
   const a=$('action');
   a.dataset.seated=String(view.seated);
@@ -60,6 +69,7 @@ function hud(){
 }
 function halt(){
   held.clear();drag=null;
+  if(view.home)view.home.route=[];
   view.dest=null;view.walking=false;
   autoTurn=false;
   hud();
@@ -80,7 +90,7 @@ function open(id,title){
   view.mode=id;view.changed=true;
   $('title').textContent=title;
   for(const section of panel.querySelectorAll('section'))section.hidden=section.id!==id;
-  panel.classList.toggle('tool',!['atlas','options','together'].includes(id));
+  panel.classList.toggle('tool',!['atlas','houseMap','options','together'].includes(id));
   panel.showModal();
 }
 $('close').onclick=close;
@@ -110,6 +120,11 @@ places.forEach((place,i)=>{
   $('pins').lastElementChild.onclick=()=>button.click();
 });
 function map(){
+  if(view.home){
+    for(const b of $('destinations').children)b.setAttribute('aria-current',b.textContent===roomAt(view.home.p));
+    open('houseMap','방 찾아가기');
+    return;
+  }
   companionsOnMap();
   const a=angle(view.p);
   const pos=(x,y)=>'translate('+x+' '+y+')';
@@ -123,6 +138,50 @@ function map(){
   open('atlas','산책 지도');
 }
 $('map').onclick=map;
+const parkLabel=canvas.ariaLabel;
+function zoomHome(closeUp){
+  view.home.closeUp=closeUp;
+  $('zoom').innerHTML=closeUp?svg('fit')+'집 전체 보기':svg('zoom')+'가까이 보기';
+  canvas.focus();
+}
+function visit(inside){
+  if(inside===!!view.home||inside&&(!nearHillstate(view.p)||view.dest||duo.busy||view.selected))return;
+  halt();
+  if(inside){
+    view.party.pause();
+    view.home={p:{...entry},face:1.15,route:[]};
+    zoomHome(false);
+    sound.tone(784,.48);sound.tone(587,.6,.19);
+  }else{
+    view.home=null;
+    view.party.resume();
+  }
+  for(const id of ['lamp','action','parkHelp','nametags'])$(id).hidden=inside;
+  document.querySelector('.company').hidden=inside;
+  for(const id of ['backToLake','zoom','houseHelp'])$(id).hidden=!inside;
+  $('location').textContent=inside?'솜이네 집':'광교호수공원';
+  $('map').ariaLabel=inside?'방 찾아가기':'산책 지도';
+  $('map').title=$('map').ariaLabel+' (M)';
+  canvas.ariaLabel=inside?'솜이네 집. 바닥을 누르거나 방향키로 걸어요. M으로 방을 골라요.':parkLabel;
+  view.changed=true;
+  notice(inside?'솜이네 집에 왔어요! 바닥을 눌러 걸어 보세요.':'',3000);
+  hud();canvas.focus();
+}
+$('visit').onclick=()=>visit(true);
+$('backToLake').onclick=()=>visit(false);
+$('zoom').onclick=()=>zoomHome(!view.home.closeUp);
+function goInside(goal){
+  halt();canvas.focus();
+  const home=view.home;
+  home.route=goal?routeInside(home.p,goal):[];
+  notice(home.route.length?'':'집 안의 바닥을 누르거나 지도에서 방을 골라요.');
+}
+for(const [name,x,z] of rooms){
+  const b=document.createElement('button');
+  b.textContent=name;
+  b.onclick=()=>{close();goInside({x,z});};
+  $('destinations').append(b);
+}
 function companionsOnMap(){
   const dots=[];
   for(const guest of view.party.peers.values()){
@@ -253,7 +312,7 @@ for(const id of ['ambient','effects'])$(id).oninput=e=>{
 $('settings').onclick=()=>{
   $('reduced').checked=view.reduced;
   $('saveStatus').textContent=save.locked?'이번 산책은 저장하지 않아요. 기존 기록은 그대로 유지해요.':'랜턴과 소리 설정이 이 브라우저에 저장돼요.';
-  open('options','산책 설정');
+  open('options',view.home?'소리와 조작법':'산책 설정');
 };
 $('reduced').onchange=e=>{view.reduced=e.target.checked;view.changed=true;};
 function gauge(){
@@ -381,10 +440,10 @@ function remember(blob){
 $('photo').onclick=()=>scene.capture(view,save,blob=>{
   if(!blob){notice('사진을 만들지 못했어요.');return;}
   const a=document.createElement('a');
-  a.download='광교호수공원-'+Date.now()+'.png';
+  a.download=(view.home?'솜이네-집-':'광교호수공원-')+Date.now()+'.png';
   a.href=URL.createObjectURL(blob);a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-  notice('노을 사진을 만들었어요.');
+  notice(view.home?'솜이네 집 사진을 만들었어요.':'노을 사진을 만들었어요.');
 });
 
 const arrows=['arrowright','arrowleft','arrowup','arrowdown'];
@@ -397,6 +456,16 @@ window.addEventListener('keydown',e=>{
     return;
   }
   if(!scene)return;
+  if(view.home){
+    if([...arrows,'w','a','s','d'].includes(k)){
+      e.preventDefault();view.home.route=[];held.add(k);notice('');
+    }else if(!e.repeat){
+      if(k==='escape')visit(false);
+      if(k==='m')map();
+      if(k==='z')$('zoom').click();
+    }
+    return;
+  }
   if(k==='escape'){if(view.selected)social.dismiss();else if(!duo.stop()){if(view.seated)stand();else halt();}return;}
   if(k==='enter'&&e.target.closest('button,a'))return;
   if([...arrows,'w','a','s','d','q','e'].includes(k)){
@@ -409,6 +478,7 @@ window.addEventListener('keydown',e=>{
     autoTurn=false;
     held.add(k);notice('');
   }else if(!e.repeat){
+    if(k==='v')visit(true);
     if(k==='f')social.cycle();
     if(k==='m')map();
     if(k==='l')lantern();
@@ -433,6 +503,7 @@ canvas.onpointermove=e=>{
   const x=e.clientX-drag.x,y=e.clientY-drag.y;
   if(!drag.moved&&Math.hypot(x,y)<6)return;
   drag.moved=true;autoTurn=false;
+  if(view.home)return;
   view.yaw=drag.yaw-x*.007;
   view.pitch=clamp(drag.pitch-y*.004,-.055,.76);
   view.changed=true;
@@ -440,6 +511,7 @@ canvas.onpointermove=e=>{
 canvas.onpointercancel=()=>{drag=null;};
 canvas.onpointerup=e=>{
   if(drag&&e.isPrimary&&!drag.moved){
+    if(view.home){goInside(scene.floor(e.clientX,e.clientY));return;}
     const peer=scene.pick(e.clientX,e.clientY);
     if(peer?.social){social.select(peer);return;}
     social.dismiss();
@@ -450,8 +522,30 @@ canvas.onpointerup=e=>{
   }
   drag=null;
 };
-canvas.onwheel=e=>{view.zoom=clamp(view.zoom+e.deltaY*.004,3.1,6.45);view.changed=true;};
+canvas.onwheel=e=>{
+  if(view.home){zoomHome(e.deltaY<0);return;}
+  view.zoom=clamp(view.zoom+e.deltaY*.004,3.1,6.45);view.changed=true;
+};
 function down(...names){return Number(names.some(k=>held.has(k)));}
+function updateHome(dt){
+  const home=view.home,{p,route}=home;
+  const x=down('d','arrowright')-down('a','arrowleft');
+  const z=down('s','arrowdown')-down('w','arrowup');
+  const speed=dt*3.25/Math.max(1,Math.hypot(x,z));
+  if(route.length){
+    const goal=route[0],dx=goal.x-p.x,dz=goal.z-p.z;
+    const distance=Math.hypot(dx,dz);
+    if(distance<=speed)home.p=route.shift();
+    else home.p={x:p.x+dx*speed/distance,z:p.z+dz*speed/distance};
+  }else if(x||z)home.p=stepInside(p,x*speed,z*speed);
+  const dx=home.p.x-p.x,dz=home.p.z-p.z;
+  view.walking=Math.hypot(dx,dz)>.0001;
+  if(view.walking){
+    home.face+=delta(home.face,Math.atan2(dx,dz))*Math.min(1,dt*18);
+    const name=roomAt(home.p);
+    if($('place').textContent!==name)$('place').textContent=name;
+  }
+}
 function update(dt){
   if(view.pair){
     if(nearby(view.p)!==lastPlace)hud();
@@ -459,6 +553,7 @@ function update(dt){
     return;
   }
   if(panel.open||document.hidden)return;
+  if(view.home){updateHome(dt);return;}
   const rotate=down('q')-down('e');
   if(rotate){view.yaw+=rotate*dt*1.96;view.changed=true;}
   const p=view.p;
@@ -495,13 +590,15 @@ function update(dt){
   view.walking=Math.hypot(next.x-p.x,next.z-p.z)>.0001;
   if(view.walking&&(!autoTurn||view.dest))view.face+=delta(view.face,Math.atan2(next.x-p.x,next.z-p.z))*Math.min(1,dt*16);
   view.p=next;
-  if(nearby(next)!==lastPlace)hud();
+  if(nearby(next)!==lastPlace||nearHillstate(p)!==nearHillstate(next))hud();
 }
 let stamp;
 function frame(now){
   const dt=clamp((now-(stamp??now))/1000,0,.08);
   stamp=now;
-  social.tick(dt);update(dt);view.party.publish(now);scene.draw(dt,view,save);view.changed=false;
+  social.tick(dt);update(dt);
+  if(!view.home)view.party.publish(now);
+  scene.draw(dt,view,save);view.changed=false;
   requestAnimationFrame(frame);
 }
 function error(e){

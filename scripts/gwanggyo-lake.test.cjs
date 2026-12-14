@@ -3,6 +3,47 @@ const assert=require('node:assert/strict');
 const rules=import('../site/games/gwanggyo-lake/walk.mjs');
 const server=import('../workers/lake/worker.mjs');
 
+test('only the stretch of deck along Hillstate offers a visit',async()=>{
+  const {nearHillstate,towers,point,places}=await rules;
+  for(const [i,place] of places.entries())assert.equal(nearHillstate(point(place.angle)),i===3);
+  for(const a of towers){
+    for(const r of [29.7,32,34.3])assert.ok(nearHillstate(point(a,r)));
+    assert.equal(nearHillstate(point(a,14)),false);
+  }
+});
+
+test('Somi’s floor plan connects all twelve destinations through clear doorways',async()=>{
+  const {rooms,roomAt,entry,routeInside,walkable,stepInside,furnishings}=await import('../site/games/gwanggyo-lake/plan.mjs');
+  assert.equal(roomAt(entry),'현관');
+  assert.equal(rooms.length,12);
+  for(const [name,x,z] of rooms){
+    assert.equal(roomAt({x,z}),name);
+    assert.ok(walkable(x,z),name);
+    for(const [dest,u,v] of rooms){
+      let p={x,z};
+      const path=routeInside(p,{x:u,z:v});
+      assert.deepEqual(path.at(-1),{x:u,z:v},name+' → '+dest);
+      for(const q of path){
+        const n=Math.ceil(Math.hypot(q.x-p.x,q.z-p.z)/.04);
+        for(let i=1;i<=n;i++){
+          assert.ok(walkable(p.x+(q.x-p.x)*i/n,p.z+(q.z-p.z)*i/n),name+' → '+dest);
+        }
+        p=q;
+      }
+    }
+  }
+  assert.ok(stepInside(entry,-2,0).x>0);
+  assert.ok(stepInside(entry,3,0).x<2); // Bathroom wall
+  assert.ok(stepInside({x:5.9,z:4.75},-3,0).x>5.17); // Bed
+  assert.equal(roomAt(stepInside({x:5.9,z:6.42},0,-1.75)),'솜이 방');
+  for(const [kind,x,z] of furnishings){
+    const side=routeInside(entry,{x,z}).at(-1);
+    assert.ok(side&&walkable(side.x,side.z),kind);
+    assert.equal(roomAt(side),roomAt({x,z}),kind);
+  }
+  assert.deepEqual(routeInside(entry,{x:4,z:1}),[]);
+});
+
 test('lake routes are bounded and gated by browser origin and upgrade',async()=>{
   const {default:worker}=await server;
   const url='https://lake.tiny-playground-kr.workers.dev';

@@ -11,6 +11,11 @@ export const delta = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a));
 export const angle = p => Math.atan2(p.x,p.z);
 export const clamp = (x,l,h) => Math.max(l,Math.min(h,x));
 export const nearby = p => places.findIndex(site => Math.abs(delta(angle(p),site.angle)) < .155);
+export const towers = Array.from({length:6},(_,i)=>2.04+i*.171);
+export function nearHillstate(p){
+  const bearing=angle(p);
+  return Math.abs(Math.hypot(p.x,p.z)-radius)<2.85 && towers.some(a=>Math.abs(delta(bearing,a))<.1);
+}
 
 export function move(p, dx, dz) {
   let x=p.x+dx, z=p.z+dz;

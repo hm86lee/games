@@ -176,7 +176,7 @@ export function together(view,refresh,notice,event){
   }
   function resume(){
     clearTimeout(away);
-    if(!room||document.hidden||!navigator.onLine)return;
+    if(view.home||!room||document.hidden||!navigator.onLine)return;
     if(!socket&&phase==='offline'){attempt=0;connect();}
     else if(socket&&self)check(5000);
     else if(socket){
@@ -195,5 +195,5 @@ export function together(view,refresh,notice,event){
     suspendChecks();
     away=setTimeout(pause,awayLimit);
   });
-  return {join,stop,wave,publish,peers,now,send,get sid(){return sid;},get self(){return self;}};
+  return {join,stop,wave,publish,pause,resume,peers,now,send,get sid(){return sid;},get self(){return self;}};
 }
