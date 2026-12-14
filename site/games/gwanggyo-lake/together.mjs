@@ -13,7 +13,7 @@ export function pack(view){
 
 export function together(view,refresh,notice,event){
   const peers=new Map();
-  let socket,room=0,self=0,phase='solo',retry,timer,ping,away,attempt=0;
+  let socket,room=0,self=0,phase='entry',retry,timer,ping,away,attempt=0;
   let sid,joined,offset=0,chosen='';
   const now=()=>performance.now()+offset;
   function send(...cmd){
@@ -35,19 +35,15 @@ export function together(view,refresh,notice,event){
     socket=null;self=0;sid=null;lastWave=0;event({type:'clear'});peers.clear();previous='';
     old?.close();
   }
-  function stop(){
+  function stop(reason='entry'){
     room=0;attempt=0;chosen='';view.nick='';
-    clear();status('solo');
+    clear();status(reason);
   }
   function lost(){
     clear();
     if(!room)return;
     if(document.hidden||!navigator.onLine){status('offline');return;}
-    if(++attempt>6){
-      stop();
-      notice('연결이 어려워요. 혼자 걷다가 다시 참여할 수 있어요.');
-      return;
-    }
+    if(++attempt>6){stop('failed');return;}
     status('retry');
     retry=setTimeout(connect,Math.min(20000,1000*2**(attempt-1))+Math.random()*400);
   }
@@ -156,13 +152,14 @@ export function together(view,refresh,notice,event){
     ws.onmessage=e=>{if(ws===socket)receive(e.data);};
     ws.onclose=e=>{
       if(ws!==socket)return;
-      if(e.code===4001){stop();notice('방이 가득 찼어요. 다른 호수를 골라 주세요.');}
+      if(e.code===4001)stop('full');
       else lost();
     };
   }
   function join(n,nick){
-    if(![1,2,3].includes(n))return;
-    chosen=nickname(nick);
+    const name=nickname(nick);
+    if(!name||![1,2,3].includes(n))return;
+    chosen=name;
     room=n;attempt=0;
     connect();
   }
@@ -176,7 +173,8 @@ export function together(view,refresh,notice,event){
   }
   function resume(){
     clearTimeout(away);
-    if(view.home||!room||document.hidden||!navigator.onLine)return;
+    if(view.home||!room||document.hidden)return;
+    if(!navigator.onLine){pause();return;}
     if(!socket&&phase==='offline'){attempt=0;connect();}
     else if(socket&&self)check(5000);
     else if(socket){

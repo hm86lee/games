@@ -332,11 +332,16 @@ export async function makeScene(canvas,prefs) {
     if(seated)seats.push(self);
     for(const peer of peers.values())if(peer.seated)seats.push(peer.id);
     const seat=id=>-2.75+(seats.length<2?0:id===Math.min(...seats)?-.56:.56);
-    actor.rotation.y=seated?Math.PI:face;
-    actor.position.set(seated?seat(self):p.x,deck+(seated?.025:0),seated?30.88:p.z);
+    if(view.intro){
+      actor.rotation.y=.19;
+      actor.position.set(0,deck,32);
+    }else{
+      actor.rotation.y=seated?Math.PI:face;
+      actor.position.set(seated?seat(self):p.x,deck+(seated?.025:0),seated?30.88:p.z);
+    }
     const now=view.party.now();
     const mood=who=>who.pair?{i:-1,t:(now-who.pair.at)/1000,pair:who.pair,side:who.side}:who.feeling?{i:who.feeling.i,t:(now-who.feeling.at)/1000}:null;
-    pose(dt,time,walking,seated,wave,mood(view),reduced);
+    pose(dt,time,walking,seated&&!view.intro,wave,mood(view),reduced);
     highlight.visible=false;
     pool.visible=!seated;
     pool.material.opacity=.4+flash*.45;
@@ -395,7 +400,14 @@ export async function makeScene(canvas,prefs) {
     });
     goal.visible=!!dest;
     if(dest)goal.position.set(dest.x,deck+.015,dest.z);
-    if(mode==='leaves'){
+    if(view.intro){
+      const {width,height}=view.intro,w=canvas.clientWidth,h=canvas.clientHeight;
+      const dist=Math.min(9,Math.max(3.65,2.55*h/Math.max(1,Math.min(width,height))));
+      camera.position.set(0,deck+1.58,32+dist);
+      target.set(0,deck+1.04,32);
+      camera.setViewOffset(w,h,(w-width)/2,(h-height)/2,w,h);
+      camera.near=.18;
+    }else if(mode==='leaves'){
       const a=places[1].angle;
       camera.position.set(Math.sin(a)*36,6.1,Math.cos(a)*36);
       target.set(Math.sin(a)*27.4,.4,Math.cos(a)*27.4);
@@ -439,6 +451,7 @@ export async function makeScene(canvas,prefs) {
       // Look beyond the canopy at the three instrument ripples.
       camera.fov=51;
     }else camera.fov=camera.aspect<.82?66:57;
+    if(!view.intro&&camera.view?.enabled)camera.clearViewOffset();
     camera.updateProjectionMatrix();
     camera.lookAt(target);
     camera.updateMatrixWorld();

@@ -23,9 +23,8 @@ async function lake(browser,baseURL){
       room.enter(socket);
     });
     await page.goto(path);
-    await page.locator(mobile?'#quickJoin':'#friends').click({timeout:30000});
     await page.locator('#nickname').fill(mobile?'별빛수달':'Mango7');
-    if(mobile)await page.tap('#enterFirst');
+    if(mobile)await page.tap('#startWalk');
     else await page.keyboard.press('Enter');
     await expect(page.locator('#friends')).toHaveAttribute('data-phase','live');
     return Object.assign(page,{events});

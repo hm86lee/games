@@ -359,7 +359,9 @@ test('phone app switching keeps the room, rechecks stalled sockets, and releases
   const tick=ms=>t.mock.timers.tick(ms);
   const party=together({p:{x:0,z:32},face:0},s=>phases.push(s.phase),()=>{},()=>{});
   assert.equal(sockets.length,0);
-  party.join(1);sockets[0].hello();
+  party.join(1);party.join(1,'01012345');party.join(4,'달빛오리');
+  assert.equal(sockets.length,0);
+  party.join(1,'달빛오리');sockets[0].hello();
   tick(25000);assert.equal(sockets[0].sent.at(-1),'ping');
   hide(true);tick(60000);
   assert.equal(sockets[0].readyState,1);
@@ -378,6 +380,19 @@ test('phone app switching keeps the room, rechecks stalled sockets, and releases
   assert.equal(party.peers.size,0);
   hide(false);sockets[2].hello();
   party.stop();hide(true);hide(false);tick(250000);
-  assert.equal(phases.at(-1),'solo');
+  assert.equal(phases.at(-1),'entry');
   assert.equal(sockets.length,3);
+  party.join(2,'봄날토끼');
+  sockets[3].onclose({code:4001});
+  assert.equal(phases.at(-1),'full');
+  party.join(3,'봄날토끼');
+  for(let i=0;i<7;i++){
+    sockets.at(-1).onclose({code:1011});
+    tick(21000);
+  }
+  assert.equal(phases.at(-1),'failed');
+  const total=sockets.length;
+  win.dispatchEvent(new Event('online'));tick(60000);
+  assert.equal(sockets.length,total);
+  assert.equal(party.self,0);
 });

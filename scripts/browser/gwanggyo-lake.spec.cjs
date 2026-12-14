@@ -7,18 +7,38 @@ test.use({
   // Keep CSS dimensions while reducing raster work on the software renderer.
   ...(process.env.CI && {deviceScaleFactor:.5})
 });
-const ready=async page=>expect(page.locator('#lamp')).toBeVisible({timeout:30000});
+const entry=async page=>expect(page.locator('#nickname')).toBeVisible({timeout:30000});
+const ready=async page=>expect(page.locator('#friends')).toHaveAttribute('data-phase','live',{timeout:30000});
+async function start(page){
+  await entry(page);
+  await page.fill('#nickname','물결별');
+  await page.keyboard.press('Enter');
+  await ready(page);
+}
+async function mockRoom(page){
+  await page.routeWebSocket('wss://lake.tiny-playground-kr.workers.dev/v1/*',socket=>{
+    socket.onMessage(data=>{if(data==='ping')socket.send('pong');});
+    socket.send(JSON.stringify({type:'hello',id:1,peers:[]}));
+  });
+}
 async function read(page) {
   return page.evaluate(key=>JSON.parse(localStorage.getItem(key)),saveKey);
 }
 
-test('walk from home, wind, sit, save a real photo and reopen offline by keyboard',async({page,context})=>{
+test('start by keyboard, wind, sit, save a photo and rejoin after opening offline',async({page,context})=>{
   test.setTimeout(90000);
   const errors=[];
   page.on('pageerror',err=>errors.push(err.message));
+  await mockRoom(page);
   await page.goto('./');
   await page.getByRole('link',{name:/광교호수공원/}).click();
-  await ready(page);
+  await entry(page);
+  await expect(page.locator('#nickname')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#nickError')).toBeVisible();
+  await expect(page.locator('main')).toBeHidden();
+  await start(page);
   await page.keyboard.press('l');
   for(let i=0;i<6;i++)await page.keyboard.press('ArrowRight');
   await expect(page.locator('#tip')).toContainText('금빛 길');
@@ -41,13 +61,20 @@ test('walk from home, wind, sit, save a real photo and reopen offline by keyboar
   await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
   await context.setOffline(true);
   await page.reload();
+  await entry(page);
+  await expect(page.locator('#nickname')).toHaveValue('');
+  await page.fill('#nickname','하늘별');await page.keyboard.press('Enter');
+  await expect(page.locator('#joinStatus')).toContainText('인터넷');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('main')).toBeHidden();
+  await context.setOffline(false);
   await ready(page);
   await expect(page.locator('#ticks')).toHaveText('6 / 6');
   await page.keyboard.press('l');
   await page.keyboard.press('Enter');
   expect(await read(page)).toMatchObject({ticks:1,lit:true});
   await page.keyboard.press('Escape');
-  await page.getByRole('link',{name:'작은 놀이터로'}).click();
+  await page.locator('main').getByRole('link',{name:'작은 놀이터로'}).click();
   await expect(page.locator('h1')).toContainText('오늘은');
   expect(errors).toEqual([]);
 });
@@ -65,15 +92,15 @@ test('keyboard visit from Hillstate pauses the lake room and returns to the same
     });
     socket.send(JSON.stringify({type:'hello',id:1,peers:[]}));
   });
-  await page.goto(path);await ready(page);
+  await page.goto(path);await entry(page);
   const press=key=>page.keyboard.press(key);
   const visit=page.getByRole('button',{name:'솜이네 놀러가기'});
   await expect(visit).toBeHidden();
-  await press('v');await expect(page.locator('#location')).toHaveText('광교호수공원');
-  await press('p');
+  expect(joins).toHaveLength(0);
   await page.fill('#nickname','노을');
   await press('Enter');
   await expect(page.locator('#presence')).toHaveText('1번 호수 · 1명');
+  await press('v');await expect(page.locator('#location')).toHaveText('광교호수공원');
   const chooseFourth=async()=>{
     await press('m');
     for(let i=0;i<4;i++)await press('Tab');
@@ -89,7 +116,7 @@ test('keyboard visit from Hillstate pauses the lake room and returns to the same
   await expect(page.locator('#place')).toHaveText('현관');
   await expect(page.locator('#friends')).toBeHidden();
   await press('p');await press('l');
-  await expect(page.locator('dialog')).toBeHidden();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   await chooseFourth();
   await expect(page.locator('#place')).toHaveText('솜이 방',{timeout:20000});
   await press('Enter');
@@ -117,7 +144,7 @@ test('keyboard visit from Hillstate pauses the lake room and returns to the same
 
 test.describe('lake at 320px',()=>{
   test.use({viewport:{width:320,height:568},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
-  test('opt in to a room, find a friend and recover without changing the lantern',async({page})=>{
+  test('requires a nickname, joins room one, recovers and offers other rooms when full',async({page})=>{
     test.setTimeout(150000);
     const sent=[];
     let joins=0,connection;
@@ -133,15 +160,22 @@ test.describe('lake at 320px',()=>{
       });
       socket.send(JSON.stringify({type:'hello',id:1,peers:[{id:2,p:[125,3198,314,0]}]}));
     });
-    await page.goto(path);await ready(page);
+    await page.goto(path);await entry(page);
+    await expect(page.locator('#nickname')).toHaveValue('');
+    await expect(page.locator('#startRoom')).toHaveValue('1');
+    await page.touchscreen.tap(4,5);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#welcome')).toBeVisible();
+    await expect(page.locator('main')).toBeHidden();
     expect(joins).toBe(0);
-    await page.tap('#friends');
+    await page.tap('#another');
+    await expect(page.locator('#nickname')).not.toHaveValue('');
     await page.fill('#nickname','01012345');
-    await page.locator('#rooms button').first().tap();
+    await page.tap('#startWalk');
     await expect(page.locator('#nickError')).toBeVisible();
     expect(joins).toBe(0);
     await page.fill('#nickname','호수별7');
-    await page.locator('#rooms button').first().tap();
+    await page.tap('#startWalk');
     await expect(page.locator('#presence')).toHaveText('1번 호수 · 2명');
     await page.tap('#hello');
     await expect.poll(()=>sent.includes('wave')).toBe(true);
@@ -155,19 +189,25 @@ test.describe('lake at 320px',()=>{
     await expect(page.locator('#presence')).toHaveText('1번 호수 · 2명');
     await expect(page.locator('#nametags [data-self="true"]')).toHaveText('호수별7');
     await page.keyboard.press('p');
-    await page.tap('#leave');
-    await expect(page.locator('#presence')).toHaveText('함께 걷기');
-    await expect(page.locator('#nametags span')).toHaveCount(0);
-    await page.tap('#friends');
     await page.locator('#rooms button').nth(1).tap();
-    await expect(page.locator('#notice')).toContainText('가득');
-    await expect(page.locator('#hello')).toBeHidden();
+    await expect(page.locator('#nickError')).toContainText('가득');
+    await expect(page.locator('#nickname')).toHaveValue('호수별7');
+    await expect(page.locator('main')).toBeHidden();
+    await page.selectOption('#startRoom','3');await page.tap('#startWalk');
+    await expect(page.locator('#presence')).toHaveText('3번 호수 · 2명');
+    await page.tap('#friends');await page.tap('#leave');
+    await entry(page);
+    await expect(page.locator('#nickname')).toHaveValue('');
+    await expect(page.locator('#startRoom')).toHaveValue('1');
+    await expect(page.locator('#nametags span')).toHaveCount(0);
+    await expect(page.locator('main')).toBeHidden();
     await expect(page.locator('#ticks')).toHaveText('0 / 6');
     expect(await read(page)).toBeNull();
   });
   test('tap and swipe, visit all stops, cancel a walk and restore sound and progress',async({page,context})=>{
     test.setTimeout(process.env.CI ? 300000 : 165000);
-    await page.goto(path);await ready(page);
+    await mockRoom(page);
+    await page.goto(path);await start(page);
     await page.tap('#sound');
     await page.tap('#lamp');
     await page.tap('#wind');
@@ -179,7 +219,7 @@ test.describe('lake at 320px',()=>{
     await touch('touchEnd');
     await expect(page.locator('#count')).toContainText('4 / 6');
     await page.tap('#close');
-    await page.reload();await ready(page);
+    await page.reload();await start(page);
     await expect(page.locator('#ticks')).toHaveText('4 / 6');
     await expect(page.locator('#sound')).toHaveAttribute('aria-label','소리 끄기');
     await page.tap('#sound');
@@ -202,9 +242,9 @@ test.describe('lake at 320px',()=>{
       await expect(page.locator('#action')).toHaveText(name,{timeout:process.env.CI ? 85000 : 42000});
       if(i===3){
         await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
-        await context.setOffline(true);
         const prior=await read(page);
         await page.getByRole('button',{name:'솜이네 놀러가기'}).tap();
+        await context.setOffline(true);
         await expect(page.locator('#place')).toHaveText('현관');
         await expect(page.locator('#lamp')).toBeHidden();
         // The open part of the rug next to the coffee table in the 320px cutaway.
@@ -218,6 +258,8 @@ test.describe('lake at 320px',()=>{
         await page.tap('#zoom');
         await page.setViewportSize({width:320,height:568});
         await page.tap('#backToLake');
+        await expect(page.locator('#joinStatus')).toContainText('인터넷');
+        await context.setOffline(false);await ready(page);
         await expect(page.locator('#place')).toHaveText('힐스테이트 광교 수변길');
         await expect(page.locator('#action')).toHaveText(name);
         expect(await read(page)).toEqual(prior);
@@ -248,7 +290,8 @@ test.describe('lake at 320px',()=>{
     }
     await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
     await context.setOffline(true);
-    await page.reload();await ready(page);
+    await page.reload();await entry(page);
+    await expect(page.locator('main')).toBeHidden();
     expect(await read(page)).toMatchObject({ticks:6,lit:true,sound:false});
   });
 
@@ -256,13 +299,13 @@ test.describe('lake at 320px',()=>{
     test.setTimeout(process.env.CI?360000:240000);
     const errors=[];
     page.on('pageerror',err=>errors.push(err.message));
-    await page.goto(path);await ready(page);
+    await mockRoom(page);
+    await page.goto(path);await entry(page);
     await page.evaluate(async old=>{
       localStorage.setItem('gwanggyo-lake.v1',JSON.stringify(old));
       await navigator.serviceWorker.ready;
     },previous);
-    await context.setOffline(true);
-    await page.reload();await ready(page);
+    await page.reload();await start(page);
     const tap=id=>page.tap('#'+id);
     const choose=name=>page.getByRole('button',{name,exact:true}).tap({timeout:35000});
     const playing=page.locator('#playing');
@@ -276,6 +319,7 @@ test.describe('lake at 320px',()=>{
     }
     await tap('map');await page.locator('#routes button').nth(3).tap();
     await page.locator('#visit').tap({timeout:110000});
+    await context.setOffline(true);
     // Direct tap on the coral bed in the full cutaway.
     await page.touchscreen.tap(114,246);
     await expect(page.locator('#playEnd')).toHaveText('일어나기',{timeout:35000});
@@ -302,7 +346,8 @@ test.describe('lake at 320px',()=>{
     await play('드레스룸','옷 갈아입기');
     for(let i=0;i<3;i++)await choose('다음 옷');
     await expect(playing).toHaveText('벚꽃 토끼');
-    await choose('이 옷 입기');await tap('backToLake');
+    await choose('이 옷 입기');
+    await context.setOffline(false);await tap('backToLake');await ready(page);
     await expect(page.locator('#action')).toHaveText('물빛 만지기');
     // The old release saved the right outfit but still drew a yellow coat.
     // Sample the middle of the hood in the 320px portrait camera.
@@ -319,7 +364,8 @@ test.describe('lake at 320px',()=>{
       },shot.toString('base64'));
     }
     await expect.poll(pinkHood).toBe(true);
-    await page.reload();await ready(page);
+    await context.setOffline(true);await page.reload();await entry(page);
+    await context.setOffline(false);await start(page);
     await expect.poll(pinkHood).toBe(true);
     expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('gwanggyo-lake.house.v1')))).toEqual({v:1,outfit:3,water:3});
     expect(await read(page)).toEqual(previous);
@@ -327,10 +373,11 @@ test.describe('lake at 320px',()=>{
   });
   test('reads previous partial save, recovers invalid values and preserves future formats',async({page})=>{
     test.setTimeout(65000);
-    await page.goto(path);await ready(page);
+    await mockRoom(page);
+    await page.goto(path);await entry(page);
     const load=async raw=>{
       await page.evaluate(([key,text])=>localStorage.setItem(key,text),[saveKey,raw]);
-      await page.reload();await ready(page);
+      await page.reload();await start(page);
     };
     await load(JSON.stringify(previous));
     await expect(page.locator('#ticks')).toHaveText('2 / 6');

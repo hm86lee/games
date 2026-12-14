@@ -26,8 +26,6 @@ nav{gap:4px}
 .company{display:flex;align-self:start;gap:6px;margin:8px 0 auto}
 .company button{padding:0 15px;gap:7px;font-size:14px}
 .company svg{color:var(--honey)}
-#soloStatus{margin:0;font-size:10px;line-height:1.1}
-#quickJoin{color:#392516;backdrop-filter:none}
 #friends[data-phase=live] svg{color:#84f0c6}
 #hello{background:#17454bdf}
 #rooms{display:flex;gap:7px;margin:17px 0 12px}
@@ -36,13 +34,46 @@ nav{gap:4px}
 #rooms button:hover{border-color:#ffd693}
 #leave{width:100%;margin-top:12px;background:#ffffff18;font-size:14px}
 #companyStatus:empty{display:none}
-#naming label{min-height:28px;font-weight:bold;color:var(--honey)}
-.nameField{display:flex;align-items:center;gap:7px;margin:4px 0 9px}
+#welcome{width:min(370px,100% - 24px);margin:auto max(7vw,22px) auto auto;background:linear-gradient(155deg,#21364af5,#172136f2);border-color:#ffedcd59;box-shadow:0 16px 54px #130f2655,inset 0 1px #fff2;word-break:keep-all;padding:24px}
+#welcome::backdrop{background:linear-gradient(90deg,#16213808,#20182d35)}
+#welcome .bar{margin-bottom:18px}
+#welcome a,#another,#cancelJoin{background:#ffffff14;color:#ffe2ad}
+.lakeMark{display:flex;align-items:center;gap:7px;color:var(--honey);font-size:13px;font-weight:bold}
+#welcomeTitle{font-size:27px;line-height:1.35}
+#naming label{font-size:14px;font-weight:700}
+.nameField{display:flex;align-items:center;gap:7px;margin:7px 0}
 #nickname{width:100%;min-width:0;height:46px;padding:0 12px;user-select:text;border-radius:14px;border:1px solid #fff5;background:#0c172992;color:#fffaf0;font:inherit;font-weight:bold}
-#another{background:#ffffff14;color:#ffda96}
-#nickHint,#nickError{text-align:left;line-height:1.45;font-size:12px}
-#nickError{color:#ffb799}
-#enterFirst{width:100%;margin-top:16px}
+#nickname::placeholder{color:#bbcad8;font-weight:400}
+#nickHint,#nickError{text-align:left;line-height:1.5;font-size:12px;margin:6px 0 0;color:#d3e1eb}
+#nickError{color:#ffb799;font-weight:bold}
+.roomPick{margin-top:15px;min-height:44px}
+#startRoom{min-height:44px;min-width:125px;border:1px solid #ffffff38;border-radius:14px;background:#304760;font:inherit;color:#ffdc99;padding:0 11px;cursor:pointer}
+#naming .entryQuiet{min-height:44px;justify-content:start;gap:8px;font-size:13px;color:#e4ecf6;font-weight:400;cursor:pointer}
+#startQuiet{width:17px;height:17px;margin:0;accent-color:var(--honey)}
+#startWalk,#cancelJoin{width:100%;min-height:50px;margin-top:7px}
+#joinStatus{padding:8px 0 16px;outline:0}
+@media(max-width:740px) and (orientation:portrait){
+  #welcome{margin:auto auto max(12px,env(safe-area-inset-bottom));padding:17px 19px}
+  #welcome .bar{margin-bottom:11px}
+  #welcomeTitle{font-size:23px}
+  #welcome::backdrop{background:linear-gradient(transparent 22%,#182a427a 45%,#15213bd9)}
+  .roomPick{margin-top:9px}
+}
+@media(max-height:480px){
+  #welcome{padding:12px 16px;margin-right:12px;width:min(350px,100% - 24px);border-radius:18px}
+  #welcomeTitle{font-size:20px}
+  #welcome .lakeMark{display:none}
+  #welcome .bar{margin:0 0 2px}
+  #welcome .bar a{margin-top:-5px}
+  #naming{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
+  #naming>*{grid-column:1/-1;margin:0}
+  #naming label[for=nickname]{position:absolute;clip-path:inset(100%)}
+  #naming .roomPick{grid-column:1;font-size:0}
+  #startRoom{font-size:14px;width:100%;min-width:0}
+  #naming .entryQuiet{grid-column:2;font-size:12px}
+  #startQuiet{flex:none}
+  #startWalk{min-height:44px}
+}
 #nametags{pointer-events:none;position:fixed;inset:0;overflow:hidden}
 #nametags span{position:absolute;left:0;top:0;display:flex;align-items:center;gap:5px;border-radius:18px;padding:4px 9px;background:#172238e8;border:1px solid #fff5;box-shadow:0 2px 8px #20183142;font-weight:700;color:#fff9e9;font-size:clamp(12px,1.2vw,14px);white-space:nowrap;line-height:1.2}
 #nametags span::before{content:"";height:8px;width:8px;flex:none;border-radius:50%;background:var(--coat)}

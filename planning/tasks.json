@@ -278,5 +278,15 @@
     "scope": ["site/games/gwanggyo-lake/", "scripts/browser/gwanggyo-lake.spec.cjs", "docs/gwanggyo-lake.md"],
     "acceptance": ["드레스룸에서 고른 옷과 모자 장식을 수변길과 사진에서 유지", "이전 저장을 유지하며 오프라인 새로고침 후에도 같은 옷으로 시작", "다른 산책자의 비옷 색과 이름표 유지"],
     "evidence": "docs/gwanggyo-lake.md#공원에서도-입는-옷"
+  },
+  {
+    "id": "GL-115",
+    "title": "광교호수공원 · 닉네임을 정하고 함께 걷기로 시작",
+    "state": "done",
+    "kind": "code",
+    "dependsOn": ["GL-114"],
+    "scope": ["site/index.html", "site/games/gwanggyo-lake/", "scripts/browser/", "scripts/gwanggyo-lake.test.cjs", "scripts/lake-live.cjs", "docs/gwanggyo-lake.md", "docs/gwanggyo-social.md"],
+    "acceptance": ["시작 시 빈 닉네임 입력란과 추천, 기본 1번 호수 입장, 혼자 걷기 선택 제거", "입장 전과 만석·오프라인·퇴장 시 공원 조작 차단, 재접속과 방 변경 지원", "키보드와 320px 터치로 입장, 두 사람의 이름표, 솜이네 집 복귀 및 기존 저장 확인"],
+    "evidence": "docs/gwanggyo-lake.md#함께-걷기"
   }
 ]

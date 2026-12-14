@@ -41,6 +41,7 @@ const icons={
 const svg=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+icons[k]+'"/></svg>';
 document.querySelectorAll('[data-icon]').forEach(e=>e.insertAdjacentHTML('afterbegin',svg(e.dataset.icon)));
 const canvas=$('world'),panel=$('panel'),main=document.querySelector('main');
+const welcome=$('welcome'),nick=$('nickname'),startRoom=$('startRoom');
 const sound=soundscape(), held=new Set();
 const arrivalYaw=[0,.12,Math.PI,-.34];
 let save;
@@ -160,13 +161,12 @@ function visit(inside){
   if(inside===!!view.home||inside&&(!nearHillstate(view.p)||view.dest||duo.busy||view.selected))return;
   halt();
   if(inside){
-    view.party.pause();
     view.home={p:{...entry},face:1.15,route:[],prefs:play.prefs,petals:0};
+    view.party.pause();
     zoomHome(false);
     sound.tone(784,.48);sound.tone(587,.6,.19);
   }else{
     view.home=null;
-    view.party.resume();
   }
   for(const id of ['lamp','action','parkHelp','nametags'])$(id).hidden=inside;
   document.querySelector('.company').hidden=inside;
@@ -179,6 +179,7 @@ function visit(inside){
   view.changed=true;
   notice(inside?'가구를 눌러 놀거나 지도에서 방을 골라요!':'',3000);
   hud();canvas.focus();
+  if(!inside)view.party.resume();
 }
 $('visit').onclick=()=>visit(true);
 $('backToLake').onclick=()=>visit(false);
@@ -215,8 +216,44 @@ function companionsOnMap(){
   }
   $('friendsMap').replaceChildren(...dots);
 }
+// The park opens only after the server has accepted a walker. While visiting
+// the apartment the room is intentionally paused until the player returns.
+function showEntry(phase,room){
+  if(panel.open)close();
+  halt();notice('');
+  main.hidden=true;
+  const waiting=!!room;
+  $('naming').hidden=waiting;
+  $('connecting').hidden=!waiting;
+  $('startQuiet').checked=!!view.quiet;
+  if(waiting){
+    startRoom.value=String(room);
+    const state={joining:'입장 중…',retry:'다시 연결 중…',offline:'인터넷에 연결되면 자동으로 입장해요.'};
+    $('joinStatus').textContent=room+'번 호수 · '+state[phase];
+  }else{
+    const error={full:'방이 가득 찼어요. 다른 호수를 골라 주세요.',failed:'연결할 수 없어요. 산책방을 골라 다시 시도해 주세요.'};
+    $('nickError').hidden=!error[phase];
+    $('nickError').textContent=error[phase]||'';
+    nick.removeAttribute('aria-invalid');
+  }
+  if(!welcome.open)welcome.showModal();
+  frameWelcome();
+  if(waiting)$('joinStatus').focus();
+  else if(phase==='full')startRoom.focus();
+  else nick.focus();
+}
+function frameWelcome(){
+  if(!welcome.open)return;
+  const {left,top}=welcome.getBoundingClientRect();
+  // Give the avatar the space above the card on phones, or beside it on desktop.
+  view.intro=left>top?{width:left,height:canvas.clientHeight}:{width:canvas.clientWidth,height:top};
+  view.changed=true;
+}
+new ResizeObserver(frameWelcome).observe(welcome);
+window.addEventListener('resize',frameWelcome);
 let lastStatus='';
 function company({phase,room,self,peers}){
+  if(!scene||view.home){lastStatus='';return;}
   social.refresh();
   if(view.mode==='atlas')companionsOnMap();
   if(!view.seated&&$('action').dataset.seated==='true')hud();
@@ -225,16 +262,20 @@ function company({phase,room,self,peers}){
   const signature=[phase,room,count].join('.');
   if(lastStatus===signature)return;
   lastStatus=signature;
-  const live=phase==='live';
-  const text={solo:'함께 걷기',joining:'연결 중…',retry:'다시 연결 중…',offline:'연결 기다리는 중',
-    live:room+'번 호수 · '+count+'명'}[phase];
   $('friends').dataset.phase=phase;
-  $('soloStatus').hidden=$('quickJoin').hidden=phase!=='solo';
+  if(phase!=='live'){
+    $('presence').textContent='';
+    showEntry(phase,room);
+    return;
+  }
+  if(welcome.open){
+    welcome.close();view.intro=null;main.hidden=false;
+    canvas.focus();
+  }
+  const text=room+'번 호수 · '+count+'명';
   $('presence').textContent=text;
-  $('companyStatus').textContent=live?text+' · '+view.nick+' (나)':room?room+'번 호수 · '+text:'';
-  $('naming').hidden=!!room;
-  $('hello').hidden=!live;
-  $('leave').hidden=!room;
+  $('companyStatus').textContent=text+' · '+view.nick+' (나)';
+  $('hello').hidden=false;
   Array.from($('rooms').children).forEach((b,i)=>b.setAttribute('aria-current',room===i+1));
 }
 let windTimer,turns=0;
@@ -260,17 +301,8 @@ view.party=together(view,company,notice,msg=>{
 });
 const duo=partners(view,halt,notice,sound,close,()=>scene.capture(view,save,remember));
 const social=socialUI(view,halt,notice,sound,duo);
-const nick=$('nickname');
-function chooseRoom(first){
-  $('rooms').hidden=$('chooseHint').hidden=first;
-  $('enterFirst').hidden=!first;
-  $('nickError').hidden=true;
-  nick.removeAttribute('aria-invalid');
-  if(!nick.value)nick.value=suggestion();
-  open('together',first?'1번 호수 입장':'함께 걷기');
-}
-$('friends').onclick=()=>chooseRoom(false);
-$('quickJoin').onclick=()=>chooseRoom(true);
+welcome.oncancel=e=>e.preventDefault();
+$('friends').onclick=()=>open('together','함께 걷기');
 nick.onfocus=()=>nick.select();
 nick.oninput=()=>{
   $('nickError').hidden=true;
@@ -279,30 +311,29 @@ nick.oninput=()=>{
 $('another').onclick=()=>{
   const old=nick.value;
   do{nick.value=suggestion();}while(nick.value===old);
-  nick.oninput();
+  nick.oninput();nick.focus();
 };
-function enterRoom(n){
+$('naming').onsubmit=e=>{
+  e.preventDefault();
+  if($('naming').hidden)return;
   const name=nickname(nick.value);
   if(!name){
+    $('nickError').textContent=nick.value.trim()?'다른 별명을 입력하거나 추천을 눌러 주세요.':'닉네임을 입력하거나 추천을 눌러 주세요.';
     $('nickError').hidden=false;
     nick.setAttribute('aria-invalid','true');nick.focus();return;
   }
   nick.value=name;
-  close();
-  view.party.join(n,name);
-  if(!navigator.onLine)notice('인터넷이 연결되면 함께 걸어요. 지금은 혼자 걸을 수 있어요.');
-  canvas.focus();
-}
-$('enterFirst').onclick=()=>enterRoom(1);
-nick.onkeydown=e=>{
-  if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();e.stopPropagation();enterRoom(1);}
+  view.quiet=$('quiet').checked=$('startQuiet').checked;
+  view.party.join(Number(startRoom.value),name);
 };
+$('cancelJoin').onclick=()=>view.party.stop();
 Array.from($('rooms').children).forEach((b,i)=>b.onclick=()=>{
-  if(b.getAttribute('aria-current')!=='true')enterRoom(i+1);
-  else{close();canvas.focus();}
+  close();canvas.focus();
+  if(b.getAttribute('aria-current')!=='true')view.party.join(i+1,nick.value);
 });
 $('leave').onclick=()=>{
-  close();view.party.stop();nick.value='';notice('혼자 산책을 이어가요.');canvas.focus();
+  discard();nick.value='';startRoom.value='1';$('companyStatus').textContent='';
+  view.party.stop();
 };
 function greet(){
   if(view.pair||!view.party.wave())return;
@@ -467,6 +498,7 @@ $('photo').onclick=()=>scene.capture(view,save,blob=>{
 const arrows=['arrowright','arrowleft','arrowup','arrowdown'];
 window.addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
+  if(welcome.open)return;
   if(e.metaKey||e.altKey||e.ctrlKey)return;
   if(panel.open){
     if(view.mode==='lantern'&&k==='arrowright'){e.preventDefault();turn();}
@@ -579,6 +611,7 @@ function updateHome(dt){
   play.tick(dt);
 }
 function update(dt){
+  if(view.intro)return;
   if(view.pair){
     if(nearby(view.p)!==lastPlace)hud();
     if(view.mode==='atlas'&&view.walking)companionsOnMap();
@@ -634,7 +667,9 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 function error(e){
+  scene=null;
   view.party.stop();
+  welcome.close();
   console.error(e);
   main.hidden=true;
   $('loading').hidden=false;
@@ -644,9 +679,9 @@ function error(e){
 canvas.addEventListener('webglcontextlost',error);
 makeScene(canvas,play.prefs).then(s=>{
   scene=s;hud();soundUI();
+  $('loading').hidden=true;
+  showEntry('entry',0);
   frame(performance.now());
-  main.hidden=false;$('loading').hidden=true;
-  notice('친구와 만나려면 둘 다 1번 호수에 입장해요.',6500);
   if(save.sound){
     const resume=()=>{
       sound.update(save);

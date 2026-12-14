@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
   <meta name="theme-color" content="#293453">
   <title>광교호수공원 · 노을 산책</title>
   <link rel="icon" href="../../assets/playground-192.png">
@@ -29,8 +29,7 @@
       </nav>
     </header>
     <div class="company">
-      <button id="friends" class="glass" data-icon="group" aria-haspopup="dialog" title="함께 걷기 (P)"><span><small id="soloStatus">혼자 걷는 중</small><span id="presence" aria-live="polite">함께 걷기</span></span></button>
-      <button id="quickJoin" class="glass gold">1번 호수 입장</button>
+      <button id="friends" class="glass" data-icon="group" aria-haspopup="dialog" title="산책방 바꾸기 (P)"><span id="presence" aria-live="polite"></span></button>
       <button id="hello" class="glass" data-icon="hand" hidden title="손 흔들기 (H)">손 흔들기</button>
     </div>
     <button id="near" class="glass" hidden title="친구 선택 (F)"></button>
@@ -60,6 +59,37 @@
       </div>
     </footer>
   </main>
+  <dialog id="welcome" aria-labelledby="welcomeTitle">
+    <div class="bar">
+      <div>
+        <span class="lakeMark" data-icon="wave">노을 산책</span>
+        <h2 id="welcomeTitle">광교호수공원</h2>
+      </div>
+      <a href="../../index.html" data-icon="home" aria-label="작은 놀이터로" title="작은 놀이터로"></a>
+    </div>
+    <form id="naming" autocomplete="off">
+      <label for="nickname">내 닉네임</label>
+      <div class="nameField">
+        <input id="nickname" type="text" maxlength="8" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="nickHint nickError" placeholder="예) 노을토끼" autofocus>
+        <button id="another" type="button" data-icon="turn" aria-label="다른 닉네임 추천" title="다른 닉네임 추천"></button>
+      </div>
+      <small id="nickHint">공개 산책방에 보이니 실명은 빼 주세요.<br>한글·영문 8자 이내, 끝에 숫자 두 자리까지</small>
+      <p id="nickError" role="alert" hidden></p>
+      <label class="roomPick">산책방
+        <select id="startRoom">
+          <option value="1">1번 호수</option>
+          <option value="2">2번 호수</option>
+          <option value="3">3번 호수</option>
+        </select>
+      </label>
+      <label class="entryQuiet"><input id="startQuiet" type="checkbox">친구의 놀이 요청 받지 않기</label>
+      <button id="startWalk" class="gold" data-icon="group" type="submit">함께 걷기</button>
+    </form>
+    <div id="connecting" hidden>
+      <p id="joinStatus" role="status" tabindex="-1"></p>
+      <button id="cancelJoin" type="button">입장 화면으로 돌아가기</button>
+    </div>
+  </dialog>
   <dialog id="panel" aria-labelledby="title">
     <div class="bar"><h2 id="title"></h2><button id="close" aria-label="닫기" data-icon="close" autofocus></button></div>
     <section id="atlas" hidden>
@@ -82,23 +112,13 @@
       <small>방을 고르면 걸어가요. 도착하면 아래 활동 버튼을 눌러 보세요.</small>
     </section>
     <section id="together" hidden>
-      <div id="naming">
-        <label for="nickname">내 닉네임</label>
-        <div class="nameField">
-          <input id="nickname" type="text" maxlength="8" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="nickHint nickError">
-          <button id="another" data-icon="turn" aria-label="다른 닉네임 추천" title="다른 닉네임 추천"></button>
-        </div>
-        <small id="nickHint">친구에게 보이는 별명이에요. 실명은 빼고 한글·영문으로 8자까지, 끝에 숫자 두 자리까지 쓸 수 있어요.</small>
-        <p id="nickError" role="alert" hidden>다른 별명을 입력하거나 추천을 눌러 주세요.</p>
-      </div>
-      <button id="enterFirst" class="gold" hidden>1번 호수에 들어가기</button>
-      <p id="chooseHint">친구와 같은 번호를 눌러요.</p>
+      <p>친구와 같은 번호를 골라요.</p>
       <div id="rooms">
         <button>1번 호수</button><button>2번 호수</button><button>3번 호수</button>
       </div>
       <p id="companyStatus" role="status"></p>
       <label>요청 받지 않기<input id="quiet" type="checkbox"></label>
-      <button id="leave" hidden>나가서 혼자 걷기</button>
+      <button id="leave">산책 끝내기</button>
       <small>최대 8명이 함께하는 공개 산책방이에요. 닉네임은 이번 산책에만 사용해요.</small>
     </section>
     <section id="lantern" hidden>
@@ -124,7 +144,7 @@
         <p>바닥을 누르면 그곳까지 걸어요. 화면을 끌어 둘러보고 휠로 거리를 조절해요. 지도에서 가고 싶은 곳을 골라도 돼요.</p>
         <p>힐스테이트 광교 수변길에서 ‘솜이네 놀러가기’를 누르거나 V 키를 눌러요. 산책방은 집에서 나오면 다시 연결돼요.</p>
         <p>방향키 또는 WASD로 걷기 · Q/E로 회전<br>M 지도 · L 랜턴 · Enter 행동 · Esc 취소</p>
-        <p>P 함께 걷기 · H 손 흔들기 · F 친구 선택</p>
+        <p>P 산책방 바꾸기 · H 손 흔들기 · F 친구 선택</p>
       </div>
       <div id="houseHelp" hidden>
         <h3>솜이네 집 둘러보기</h3>
