@@ -1,5 +1,6 @@
 import {space,validStyle} from './profile.mjs';
 import {nickname} from './nickname.mjs';
+import {activityPacket} from './activity.mjs';
 const endpoint='wss://lake.tiny-playground-kr.workers.dev/v1/';
 const awayLimit=3*60*1000;
 export const coats=['#53d9be','#ff886f','#8cc8ff','#c2a1ff','#eb80be','#abe074','#ffa564','#56d1ef'];
@@ -16,7 +17,7 @@ export function pack(view){
 export function together(view,refresh,notice,event){
   const peers=new Map();
   let socket,room=0,self=0,phase='entry',retry,timer,ping,away,attempt=0;
-  let serverSpace=0;
+  let serverSpace=0,activities=false;
   const muted=new Set();
   let sid,joined,offset=0,chosen='';
   const now=()=>performance.now()+offset;
@@ -71,7 +72,11 @@ export function together(view,refresh,notice,event){
     if(view.pair||!self||now-lastSend<150||socket.readyState!==1||socket.bufferedAmount>1024)return;
     lastSend=now;
     const p=pack(view);
-    if(sid&&view.style)p.push(space(view),...view.style());
+    if(sid&&view.style){
+      p.push(space(view),...view.style());
+      const activity=activities&&activityPacket(view);
+      if(activity)p.push(activity);
+    }
     const payload=JSON.stringify(p);
     if(payload!==previous){
       socket.send(payload);previous=payload;
@@ -83,11 +88,12 @@ export function together(view,refresh,notice,event){
     publish(performance.now());
     status(phase);
   }
-  function pose({id,p,sid,social,nick,style}){
+  function pose({id,p,sid,social,nick,style,activity}){
     if(!validId(id)||id===self||!Array.isArray(p)||p.length!==4||!p.every(Number.isInteger))return;
     const peer=peers.get(id)?.sid===sid&&peers.has(id)?peers.get(id):{id,sid,social,nick:nickname(nick),waveUntil:0};
     if(validStyle(style))peer.style=style;
     peer.private=p[3]===3;
+    peer.activity=peer.private?null:activity;
     peer.hidden=muted.has(sid);
     Object.assign(peer,{x:p[0]/100,z:p[1]/100,face:p[2]/100,walking:p[3]===1,seated:p[3]===2});
     peers.set(id,peer);
@@ -130,6 +136,7 @@ export function together(view,refresh,notice,event){
     if(msg.type==='hello'&&!self&&Array.isArray(msg.peers)){
       clearTimeout(timer);attempt=0;self=id;
       sid=msg.sid;
+      activities=msg.activities===1;
       view.nick=chosen;
       joined=performance.now();
       if(sid){

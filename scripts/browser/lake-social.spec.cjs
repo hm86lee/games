@@ -5,13 +5,14 @@ test.use({launchOptions:{args:['--enable-unsafe-swiftshader']}});
 // Only replace the transport. Both browsers run the release bundle and the real
 // LakeRoom handles each frame with fresh, structured-cloned attachments.
 const {customize,visitSpaces}=require('../lake-spaces.cjs');
+const {observeActivities,observePair}=require('../lake-activities.cjs');
 async function lake(browser,baseURL,styled=false){
   const {LakeRoom}=await import('../../workers/lake/worker.mjs');
   globalThis.WebSocketRequestResponsePair=class {};
   const sockets=new Set(),errors=[];
   const room=new LakeRoom({getWebSockets:()=>[...sockets],acceptWebSocket:s=>sockets.add(s),setWebSocketAutoResponse(){}});
   mkdirSync('.harness',{recursive:true});
-  async function visit(mobile){
+  async function visit(mobile,name){
     const context=await browser.newContext({baseURL,serviceWorkers:'block',isMobile:mobile,hasTouch:mobile,
       deviceScaleFactor:process.env.CI?.5:1,viewport:mobile?{width:320,height:568}:{width:960,height:620}});
     const page=await context.newPage(),events=[];
@@ -32,7 +33,7 @@ async function lake(browser,baseURL,styled=false){
     });
     await page.goto(path);
     if(styled)await customize(page,mobile);
-    await page.locator('#nickname').fill(mobile?'별빛수달':'Mango7');
+    await page.locator('#nickname').fill(name||(mobile?'별빛수달':'Mango7'));
     if(mobile)await page.tap('#startWalk');
     else await page.keyboard.press('Enter');
     await expect(page.locator('#friends')).toHaveAttribute('data-phase','live');
@@ -40,7 +41,7 @@ async function lake(browser,baseURL,styled=false){
   }
   const a=await visit(false),b=await visit(true);
   await expect(a.locator('#near')).toBeVisible();
-  return {a,b,errors};
+  return {a,b,errors,visit};
 }
 const shot=(page,name)=>page.screenshot({path:'.harness/lake-'+name+'.png'});
 // Arm a one-shot input before a short-lived control appears. On software
@@ -65,6 +66,13 @@ test('shared house and schoolyard keep both styles, movement, greetings and room
   test.setTimeout(process.env.CI?460000:240000);
   const {a,b,errors}=await lake(browser,baseURL,true);
   await visitSpaces(a,b);
+  expect(errors).toEqual([]);
+});
+
+test('watch a solo boat, park games, sleeping and furniture activities across re-entry',async({browser,baseURL})=>{
+  test.setTimeout(process.env.CI?480000:260000);
+  const {a,b,errors}=await lake(browser,baseURL);
+  await observeActivities(a,b);
   expect(errors).toEqual([]);
 });
 
@@ -112,7 +120,7 @@ async function invite(a,b,i){
 }
 test('park games share a hiding place, trick, swapped roles, lunch order and a boat',async({browser,baseURL})=>{
   test.setTimeout(190000);
-  const {a,b,errors}=await lake(browser,baseURL);
+  const {a,b,errors,visit}=await lake(browser,baseURL);
   await invite(a,b,6);
   await expect(b.locator('#counting')).toBeVisible();
   await a.click('#spot1');await a.click('#confirmSpot');
@@ -131,7 +139,10 @@ test('park games share a hiding place, trick, swapped roles, lunch order and a b
   await a.waitForTimeout(4100);
   await invite(a,b,8);await a.click('#steer0');await b.tap('#spray');
   for(const p of [a,b])await expect(p.locator('#gameHint')).toContainText('분수 켜짐');
+  const c=await visit(false,'노을');
+  await observePair(c);
   await b.close();await expect(a.locator('#outing')).toBeHidden({timeout:12000});
+  await expect(c.locator('#nametags [data-self=false]')).toHaveAttribute('data-activity','');
   expect(errors).toEqual([]);
 });
 test('two people high five, then agree on a walk and interrupt by keyboard',async({browser,baseURL})=>{

@@ -256,6 +256,67 @@ async function fixture(t){
   return {join,pass:n=>now+=n};
 }
 
+test('observers see validated furniture and boat motion without receiving private activity data',async t=>{
+  const {join,pass}=await fixture(t);
+  const {activityPacket,readActivity}=await import('../site/games/gwanggyo-lake/activity.mjs');
+  const {stations}=await import('../site/games/gwanggyo-lake/home-play.mjs');
+  const {initial,BOAT,BOX,SOAP,change,boatPosition}=await import('../site/games/gwanggyo-lake/outings.mjs');
+  const a=join(),b=join(150),style=[0,0,0,0];
+  const here=[110,520,0,0,1,...style];
+  b.input(...here);
+  for(const s of stations){
+    const active={...s,index:0,step:0},data=activityPacket({home:{active}});
+    if(s.kind==='toilet'){assert.equal(data,undefined);continue;}
+    const pose=[Math.round(s.goal.x*100),Math.round(s.goal.z*100),0,0,1,...style];
+    a.input(...pose,data);
+    assert.equal(b.log.at(-1).activity.station,s.id);
+    assert.equal(b.log.at(-1).activity.kind,s.kind);
+    assert.equal(readActivity(data,here,1,Date.now()),undefined);
+    assert.equal(readActivity([s.id,3,0],pose,1,Date.now()),undefined);
+    assert.equal(readActivity(data,[0,0,0,3],1,Date.now()),undefined);
+    pass(200);
+  }
+  assert.deepEqual(activityPacket({game:{kind:BOX,cells:[1,3,2]}}),[BOX]);
+  assert.deepEqual(readActivity([SOAP,2,32],[-2660,-1778,0,0],0,Date.now()),{kind:SOAP,size:2,popped:32});
+  const deck=[0,3200,0,0,0,...style];
+  b.input(...deck);
+  let game=initial(BOAT,Date.now());
+  pass(220);game=change(game,0,-1,Date.now());
+  pass(437);game=change(game,0,1,Date.now());
+  const data=activityPacket({game});
+  a.input(...deck,data);
+  const seen=b.log.at(-1).activity;
+  for(const delay of [0,200,3000,37000]){
+    const at=Date.now()+delay,p=boatPosition(game,at),q=boatPosition(seen,at);
+    assert.ok(Math.hypot(p.x-q.x,p.z-q.z)<.003);
+  }
+  assert.deepEqual(join(240).log[0].peers[0].activity,seen);
+  for(const bad of [[BOAT,0,2,0,0,1],[BOAT,0,1,-1001,0,0],[BOAT,0,1,0,Date.now()+10000,1],['rest'],[BOX,[1,2]]]){
+    assert.equal(readActivity(bad,deck,0,Date.now()),undefined);
+  }
+  assert.equal(readActivity(data,here,1,Date.now()),undefined);
+  assert.equal(readActivity(data,[-2660,-1778,0,0],0,Date.now()),undefined);
+  a.input(...deck);
+  assert.equal(b.log.at(-1).activity,undefined);
+});
+
+test('a third walker sees two seats on one boat through steering, late arrival and disconnect',async t=>{
+  const {join,pass}=await fixture(t);
+  const {BOAT}=await import('../site/games/gwanggyo-lake/outings.mjs');
+  const a=join(0,3200,'노을',true),b=join(125,3200,'오리',true),c=join(250);
+  a.input('ask',BOAT,b.sid);const key=a.data.ask.key;b.input('answer',1,key);
+  const seats=()=>c.log.slice(-2).map(e=>e.activity);
+  assert.deepEqual(seats().map(s=>s.seat),[-1,1]);
+  pass(800);a.input('play',-1,key,0);b.input('play',2,key,0);
+  assert.ok(seats().every(s=>s.lane===-1&&s.jet===2&&!('ids' in s)&&!('key' in s)));
+  const underway=seats();
+  assert.deepEqual(join(340).log[0].peers.slice(0,2).map(p=>p.activity),underway);
+  assert.ok(!c.log.some(e=>['pair','play'].includes(e.type)));
+  b.close();
+  assert.equal(c.log.findLast(e=>e.sid===a.sid).activity,undefined);
+  assert.equal(c.log.at(-1).type,'leave');
+});
+
 test('private outings enforce location, role, single trick, consent and stale round checks',async t=>{
   const {HIDE,SOAP}=await import('../site/games/gwanggyo-lake/outings.mjs');
   const {join,pass}=await fixture(t);
@@ -265,6 +326,7 @@ test('private outings enforce location, role, single trick, consent and stale ro
   a.input('ask',HIDE,b.sid);const key=a.data.ask.key;b.input('answer',1,key);
   const game=()=>b.data.pair.game;
   const late=join(202,3200,'고래',true);
+  assert.deepEqual(late.log[0].peers[0].activity,{kind:HIDE});
   assert.deepEqual(late.log.find(m=>m.type==='clock').pairs,[]);
   b.input('play',1,key,0);assert.equal(game().spot,-1);
   a.input('play',1,key,0);assert.equal(game().spot,1);

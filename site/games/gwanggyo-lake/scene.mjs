@@ -16,7 +16,7 @@ import {sky,water,lightSky} from './water.mjs';
 import {apartment} from './apartment.mjs';
 import {outfits} from './home-play.mjs';
 import {playScenes} from './play-scenes.mjs';
-import {BOAT,HIDE} from './outings.mjs';
+import {BOAT,HIDE,BOX} from './outings.mjs';
 
 function duck(scene,baby) {
   const root=new T.Group(), head=new T.Group();
@@ -304,9 +304,10 @@ export async function makeScene(canvas) {
     const guest=guests.get(id);
     if(guest.actor.parent!==parent)parent.add(guest.actor);
     guest.actor.scale.setScalar(scale);
+    guest.parts.Bag.visible=parent!==inside?.scene;
     return guest;
   }
-  function drawVisitors(view,parent,dt,mood){
+  function drawVisitors(view,parent,dt,mood,now,slots){
     const place=view.home||view.yard,scale=view.home?.71:1;
     const occupied=[place.p];
     for(const [id,peer] of view.party.peers){
@@ -325,13 +326,20 @@ export async function makeScene(canvas) {
       }
       occupied.push({x,z});
       const pos=root.position;
-      const snap=view.reduced||guest.peer!==peer||Math.hypot(pos.x-x,pos.z-z)>3;
+      const activity=peer.activity,kind=activity?.kind;
+      const snap=view.reduced||guest.peer!==peer||guest.action!==kind||Math.hypot(pos.x-x,pos.z-z)>3;
+      guest.action=kind;
       const mix=snap?1:1-Math.exp(-dt*16);
       pos.set(pos.x+(x-pos.x)*mix,.015,pos.z+(z-pos.z)*mix);
       root.rotation.y+=delta(root.rotation.y,peer.face)*mix;
       guest.peer=peer;
-      guest.pose(dt,time,peer.walking,false,Math.max(0,(peer.waveUntil-performance.now())/1000),mood(peer),view.reduced,peer.style);
+      const sitting=kind==='snack'||kind==='tv'||kind===BOX&&activity.station!=null;
+      guest.pose(dt,time,peer.walking,sitting,Math.max(0,(peer.waveUntil-performance.now())/1000),mood(peer),view.reduced,peer.style);
       guest.parts.Lantern.visible=!view.home&&guest.parts.Lantern.visible;
+      if(view.home&&activity){
+        inside.visitor(guest,activity,now,view.reduced,slots.get(id));
+        if(kind===BOX)games.playing(guest,activity,time);
+      }
     }
   }
   function draw(dt,view,s) {
@@ -341,9 +349,13 @@ export async function makeScene(canvas) {
     wave=Math.max(0,wave-dt);
     age+=dt;
     const {peers,self}=view.party;
-    for(const [id,guest] of guests)if(!peers.has(id)){
-      guest.actor.visible=false;
-      guest.peer=null;
+    for(const [id,guest] of guests){
+      guest.indoor?.hide();
+      if(guest.toys)guest.toys.visible=false;
+      if(!peers.has(id)){
+        guest.actor.visible=false;
+        guest.peer=null;
+      }
     }
     const now=view.party.now(),wallTime=view.party.wallTime();
     const current=daylight(wallTime);
@@ -363,8 +375,10 @@ export async function makeScene(canvas) {
       indoors=true;
       const kind=view.home.active?.kind;
       indoorPlayer.pose(dt,time,walking,kind==='snack'||kind==='tv',wave,mood(view),reduced,view.style());
-      drawVisitors(view,inside.scene,dt,mood);
-      inside.draw(renderer,camera.aspect,view.home,indoorPlayer,reduced,period);
+      // Use the same order for both participants and anyone who arrives later.
+      const slots=inside.seats(view.home.active,self,peers);
+      drawVisitors(view,inside.scene,dt,mood,now,slots);
+      inside.draw(renderer,camera.aspect,view.home,indoorPlayer,reduced,period,slots.get(self));
       if(dt>0)drawNames(view,inside.camera,indoorPlayer,guests);
       return;
     }
@@ -379,7 +393,7 @@ export async function makeScene(canvas) {
       const h=view.yard;
       yardPlayer.pose(dt,time,walking,false,wave,mood(view),reduced,view.style());
       yardPlayer.actor.position.set(h.p.x,.015,h.p.z);yardPlayer.actor.rotation.y=h.face;
-      drawVisitors(view,yard.scene,dt,mood);
+      drawVisitors(view,yard.scene,dt,mood,now);
       yard.draw(renderer,camera.aspect,h,period,time,wallTime);
       if(dt>0)drawNames(view,yard.camera,yardPlayer,guests);
       lastMirror=-1;
@@ -404,6 +418,15 @@ export async function makeScene(canvas) {
     pool.material.opacity=.4+flash*.45;
     for(const [id,peer] of peers){
       const guest=guestModel(id,scene,1),root=guest.actor;
+      const activity=peer.activity;
+      if(activity?.kind===BOAT){
+        // The ride, not the last walking packet, owns the seat transform.
+        guest.peer=peer;guest.sitting=true;
+        root.visible=view.pair?.kind!==PHOTO;
+        guest.pose(dt,time,false,true,0,null,reduced,peer.style);
+        guest.parts.Lantern.visible=false;
+        continue;
+      }
       let x=peer.seated?seat(id):peer.x,z=peer.seated?30.88:peer.z;
       // Two walkers can pick exactly the same map pin. Leave space for both coats.
       if(!peer.pair&&!peer.seated&&!seated&&Math.hypot(x-p.x,z-p.z)<1){
@@ -426,8 +449,11 @@ export async function makeScene(canvas) {
       if(peer===view.selected){
         highlight.visible=true;highlight.position.set(pos.x,deck+.023,pos.z);
       }
-      if(root.visible)guest.pose(dt,time,peer.walking,peer.seated||riding&&peer===view.partner,Math.max(0,(peer.waveUntil-performance.now())/1000),
-        dx*dx+dz*dz<225?mood(peer):null,reduced,peer.style);
+      if(root.visible){
+        guest.pose(dt,time,peer.walking,peer.seated||riding&&peer===view.partner,Math.max(0,(peer.waveUntil-performance.now())/1000),
+          dx*dx+dz*dz<225?mood(peer):null,reduced,peer.style);
+        if(activity)games.playing(guest,activity,time);
+      }
     }
     effects.update(view,dt,time,now,actor,guests);
     const shared=view.light?.ticks||0;

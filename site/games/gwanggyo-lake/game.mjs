@@ -7,7 +7,7 @@ import {socialUI} from './social.mjs';
 import {makeScene} from './scene.mjs';
 import {soundscape} from './sound.mjs';
 import {playUI} from './play-ui.mjs';
-import {HIDE,SOAP,BOAT,siteFor} from './outings.mjs';
+import {HIDE,SOAP,BOAT,siteFor,boatPosition} from './outings.mjs';
 import {together,coats} from './together.mjs';
 import {key,readState,wind,pullGesture,angle,delta,nearby,nearHillstate,point,places,move,nextStep,clamp} from './walk.mjs';
 import {entry,rooms,roomAt,routeInside,stepInside} from './plan.mjs';
@@ -252,8 +252,9 @@ function companionsOnMap(){
   for(const guest of view.party.peers.values()){
     const dot=document.createElementNS('http://www.w3.org/2000/svg','circle');
     const a=guest.seated?-.088:angle(guest);
-    dot.setAttribute('cx',160+Math.sin(a)*80);
-    dot.setAttribute('cy',132+Math.cos(a)*61);
+    const boat=guest.activity?.kind===BOAT?boatPosition(guest.activity,view.party.now()):null;
+    dot.setAttribute('cx',160+(boat?boat.x/32:Math.sin(a))*80);
+    dot.setAttribute('cy',132+(boat?boat.z/32:Math.cos(a))*61);
     dot.setAttribute('r',guest===view.partner?9:7);
     dot.setAttribute('stroke',guest===view.partner?'#ffdc86':'#15253b');
     dot.setAttribute('stroke-width',2);
@@ -758,12 +759,16 @@ function update(dt){
   view.p=next;
   if(nearby(next)!==lastPlace||nearHillstate(p)!==nearHillstate(next))hud();
 }
-let stamp;
+let stamp,nextMap=0;
 function frame(now){
   const dt=clamp((now-(stamp??now))/1000,0,.08);
   stamp=now;
   social.tick(dt);update(dt);view.outings.tick();
   view.party.publish(now);
+  if(view.mode==='atlas'&&now>=nextMap){
+    nextMap=now+150;
+    if([...view.party.peers.values()].some(p=>p.activity?.kind===BOAT))companionsOnMap();
+  }
   scene.draw(dt,view,save);view.changed=false;
   requestAnimationFrame(frame);
 }

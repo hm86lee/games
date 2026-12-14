@@ -4,7 +4,7 @@ import {rooms,furnishings} from './plan.mjs';
 import {television} from './television.mjs';
 
 const pi=Math.PI;
-export function homeEffects(scene,{actor,parts,shade,eyes},round){
+export function homeEffects(scene,{actor,parts,shade,eyes},round,visitor=false){
   const sphere=new T.SphereGeometry(.5,18,12),cube=new T.BoxGeometry();
   const group=parent=>{const obj=new T.Group();parent.add(obj);return obj;};
   function piece(parent,geo,color,x,y,z,w,h,d){
@@ -15,12 +15,13 @@ export function homeEffects(scene,{actor,parts,shade,eyes},round){
   const oval=(parent,color,...args)=>piece(parent,sphere,color,...args);
   const box=(parent,color,...args)=>piece(parent,cube,color,...args);
   const field=(parent,n,make)=>Array.from({length:n},(_,i)=>make(parent,i));
+  const props=group(scene);
   const tv=furnishings.find(([kind])=>kind==='tv');
-  const show=television(scene,tv[1],tv[2]);
+  const show=visitor?null:television(scene,tv[1],tv[2]);
 
   parts.Lantern.visible=parts.Bag.visible=false;
 
-  const blanket=group(scene);
+  const blanket=group(props);
   const drape=round.clone();
   const pos=drape.attributes.position;
   for(let i=0;i<pos.count;i++){
@@ -36,12 +37,12 @@ export function homeEffects(scene,{actor,parts,shade,eyes},round){
     c.strokeStyle='#5f4877';c.strokeText('Z',23,76);
     c.fillStyle='#fffad7';c.fillText('Z',23,76);
   });
-  const dreams=field(scene,3,parent=>{
+  const dreams=field(props,3,parent=>{
     const sprite=new T.Sprite(new T.SpriteMaterial({map:zMap,depthTest:false}));
     sprite.renderOrder=5;parent.add(sprite);return sprite;
   });
 
-  const food=field(actor,3,group);
+  const tray=group(actor),food=field(tray,3,group);
   oval(food[0],0xd78b38,0,0,0,.215,.214,.077);
   for(let i=0;i<6;i++)oval(food[0],0x713b23,Math.cos(i*2.4)*.075*i/6,Math.sin(i*2.4)*.075,.036,.034,.036,.018);
   oval(food[1],0xf44751,0,0,0,.174,.216,.164);
@@ -51,7 +52,7 @@ export function homeEffects(scene,{actor,parts,shade,eyes},round){
   }
   for(let i=0;i<5;i++)oval(food[1],0xffe889,.044*Math.sin(i*2),.056*Math.cos(i*2.51),.071,.015,.027,.017);
 
-  const sink=group(scene);
+  const sink=group(props);
   const stream=box(sink,0x76d2ee,.106,.79,0,.04,.221,.045);
   const bubbles=field(sink,16,(parent,i)=>{
     const obj=group(parent);
@@ -61,54 +62,61 @@ export function homeEffects(scene,{actor,parts,shade,eyes},round){
     return obj;
   });
 
-  // Close the entire room, even in a wide shot. No character is drawn inside.
-  const privateRoom=group(scene);
-  box(privateRoom,0x436968,0,.81,0,1,1.62,1);
-  box(privateRoom,0xf5c790,0,1.63,0,1.024,.09,1.02);
-  box(privateRoom,0x719d8d,0,1.69,0,.967,.04,.966);
-  const door=group(scene);
-  box(door,0xffdca0,0,.794,0,1.1,1.588,.1);
-  box(door,0xad6647,0,.754,.053,.96,1.5,.08);
-  for(let i=-2;i<3;i++)box(door,0xd58d56,i*.183,.758,.093,.17,1.47,.026);
-  oval(door,0xffdc76,.336,.68,.151,.122,.122,.13);
-  box(door,0x235269,0,1.074,.115,.67,.47,.032);
-  oval(door,0xffcf47,-.048,1.03,.152,.349,.192,.05);
-  oval(door,0xffcf47,.054,1.146,.163,.187,.19,.052);
-  oval(door,0x342840,.082,1.171,.195,.032,.032,.02);
-  oval(door,0xff8051,.164,1.132,.184,.106,.051,.035);
-  oval(door,0xf47d61,0,.726,.113,.087,.087,.06);
+  let privateRoom,door,blooms;
+  if(!visitor){
+    // Close the entire room, even in a wide shot. No character is drawn inside.
+    privateRoom=group(scene);
+    box(privateRoom,0x436968,0,.81,0,1,1.62,1);
+    box(privateRoom,0xf5c790,0,1.63,0,1.024,.09,1.02);
+    box(privateRoom,0x719d8d,0,1.69,0,.967,.04,.966);
+    door=group(scene);
+    box(door,0xffdca0,0,.794,0,1.1,1.588,.1);
+    box(door,0xad6647,0,.754,.053,.96,1.5,.08);
+    for(let i=-2;i<3;i++)box(door,0xd58d56,i*.183,.758,.093,.17,1.47,.026);
+    oval(door,0xffdc76,.336,.68,.151,.122,.122,.13);
+    box(door,0x235269,0,1.074,.115,.67,.47,.032);
+    oval(door,0xffcf47,-.048,1.03,.152,.349,.192,.05);
+    oval(door,0xffcf47,.054,1.146,.163,.187,.19,.052);
+    oval(door,0x342840,.082,1.171,.195,.032,.032,.02);
+    oval(door,0xff8051,.164,1.132,.184,.106,.051,.035);
+    oval(door,0xf47d61,0,.726,.113,.087,.087,.06);
 
-  const garden=group(scene);
-  const [,potX,potZ]=furnishings.find(([kind])=>kind==='pot');
-  garden.position.set(potX,0,potZ);
-  const blooms=field(garden,3,(parent,i)=>{
-    const stem=group(parent);
-    stem.position.set([0,-.179,.16][i],.55,i?.12:0);
-    oval(stem,0x4d9a51,0,.28,0,.044,.68,.044);
-    const flower=group(stem);
-    flower.position.y=.594;flower.rotation.x=-.54;
-    const petals=field(flower,7,(f,j)=>{
-      const a=j*pi*2/7;
-      const p=oval(f,0xff86a4,.129*Math.sin(a),.129*Math.cos(a),0,.133,.214,.119);
-      p.rotation.z=-a;return p;
+    const garden=group(scene);
+    const [,potX,potZ]=furnishings.find(([kind])=>kind==='pot');
+    garden.position.set(potX,0,potZ);
+    blooms=field(garden,3,(parent,i)=>{
+      const stem=group(parent);
+      stem.position.set([0,-.179,.16][i],.55,i?.12:0);
+      oval(stem,0x4d9a51,0,.28,0,.044,.68,.044);
+      const flower=group(stem);
+      flower.position.y=.594;flower.rotation.x=-.54;
+      const petals=field(flower,7,(f,j)=>{
+        const a=j*pi*2/7;
+        const p=oval(f,0xff86a4,.129*Math.sin(a),.129*Math.cos(a),0,.133,.214,.119);
+        p.rotation.z=-a;return p;
+      });
+      oval(flower,0xffaf28,0,0,.074,.207,.207,.11);
+      for(const s of [-1,1])oval(flower,0x433144,s*.039,.006,.127,.018,.03,.019);
+      return {stem,petals};
     });
-    oval(flower,0xffaf28,0,0,.074,.207,.207,.11);
-    for(const s of [-1,1])oval(flower,0x433144,s*.039,.006,.127,.018,.03,.019);
-    return {stem,petals};
-  });
-  const can=group(scene);
+  }
+  const can=group(props);
   oval(can,0x448bb3,0,0,0,.34,.316,.32);
   oval(can,0x77c3cd,0,.136,0,.275,.051,.267);
   box(can,0x448bb3,-.195,.075,0,.297,.079,.084).rotation.z=-.55;
   const handle=piece(can,new T.TorusGeometry(.102,.024,8,24),0x448bb3,.192,.023,0,1,1,1);
   handle.rotation.y=.28;
-  const drops=field(scene,7,parent=>oval(parent,0x6adaff,0,0,0,.043,.075,.043));
+  const drops=field(props,7,parent=>oval(parent,0x6adaff,0,0,0,.043,.075,.043));
 
   // Each shot returns its focus, viewing direction, minimum height and width.
-  function pose(home,reduced){
+  function pose(home,reduced,watching,slot){
     const {p,active:a,prefs}=home,kind=a?.kind;
     const t=reduced?0:a?.elapsed||0;
-    show(a,t);
+    if(show){
+      const channel=kind==='tv'?a:watching;
+      show(channel,reduced?0:channel?.elapsed||0);
+    }
+    props.visible=tray.visible=true;
     actor.visible=kind!=='toilet';
     actor.position.set(p.x,.015,p.z);actor.rotation.set(0,home.face,0);
     shade.visible=!['rest','snack','tv'].includes(kind);
@@ -118,10 +126,11 @@ export function homeEffects(scene,{actor,parts,shade,eyes},round){
     dreams.forEach(obj=>obj.visible=blanket.visible);
     food.forEach((obj,i)=>obj.visible=kind==='snack'&&a.index===i);
     sink.visible=kind==='wash';
-    privateRoom.visible=door.visible=kind==='toilet';
+    if(!visitor)privateRoom.visible=door.visible=kind==='toilet';
     can.visible=kind==='garden';
-    drops.forEach(obj=>obj.visible=can.visible&&prefs.water>0&&t<1.12);
-    blooms.forEach(({stem,petals},i)=>{
+    const pouring=can.visible&&(visitor||prefs.water>0)&&t<1.12;
+    drops.forEach(obj=>obj.visible=pouring);
+    blooms?.forEach(({stem,petals},i)=>{
       stem.visible=i<prefs.water;
       if(!stem.visible)return;
       stem.scale.setScalar((i?.76:1)*(can.visible&&i===prefs.water-1&&!reduced?Math.min(1,.32+t*1.22):1));
@@ -130,19 +139,21 @@ export function homeEffects(scene,{actor,parts,shade,eyes},round){
     });
     if(!a)return;
     const {cx:x,cz:z,index}=a;
+    const seat=slot?slot.i/(slot.n-1):0;
     const arms=(lift,curl)=>{
       parts.RightArm.rotation.set(-lift,0,-curl);
       parts.LeftArm.rotation.set(-lift,0,curl);
     };
     switch(kind){
       case 'rest':{
-        const bx=x+(a.w>1.8?-.49:x>3?-.12:0),bz=z-a.d/2+1.53;
+        const width=slot?Math.min(.96,a.w/slot.n):a.w>1.8?.964:1.13;
+        const bx=x+(slot?(slot.i-(slot.n-1)/2)*width:a.w>1.8?-.49:x>3?-.12:0),bz=z-a.d/2+1.53;
         actor.position.set(bx,1.036+Math.sin(t*2)*.01,bz);
         actor.rotation.set(-pi/2,0,0);
         for(const eye of eyes)eye.scale.y=.008;
         parts.Head.rotation.y=.18;parts.Torso.rotation.x=0;
         blanket.position.set(bx,.97,bz+.069);
-        blanket.scale.x=a.w>1.8?.964:1.13;
+        blanket.scale.x=width;
         quilt.material.color.setHex(furnishings.find(([k,u])=>k==='bed'&&u===x)[5]);
         dreams.forEach((s,i)=>{
           const f=(t*.48+i/3)%1;
@@ -152,16 +163,18 @@ export function homeEffects(scene,{actor,parts,shade,eyes},round){
         return [[bx,1,z],[.93,2.4,1.36],3.66,2.76];
       }
       case 'tv':
-        actor.position.set(x+.381,.315,z+.39);actor.rotation.y=0;
+        actor.position.set(x+(slot?(seat-.5)*1.78:.381),.315,z+.39);actor.rotation.y=0;
         parts.Head.rotation.y=.13*Math.sin(2*t);
         return [[x,.93,8.36],[-.42,.61,-1],3.9,4.09];
       case 'snack':{
-        actor.position.set(9.42,.202,9.18);actor.rotation.y=-pi/2;
+        actor.position.set(9.42,.202,9.18+seat*.84);actor.rotation.y=-pi/2;
         const bite=reduced?.62:Math.sin(Math.min(pi,t*2.82))**2;
         arms(1.51+.231*bite,.319-.164*bite);
         parts.Head.rotation.x=.102+.091*bite;
-        food[index].position.set(0,.968+.155*bite,.421+.062*bite);
-        food[index].scale.setScalar(t>1.06?.69:1);
+        if(food[index]){
+          food[index].position.set(0,.968+.155*bite,.421+.062*bite);
+          food[index].scale.setScalar(t>1.06?.69:1);
+        }
         return [[9.13,.876,9.18],[-.75,.59,1],2.56,2.23];
       }
       case 'dress':
@@ -195,7 +208,7 @@ export function homeEffects(scene,{actor,parts,shade,eyes},round){
       case 'garden':
         actor.rotation.y=-.96;actor.position.set(x+.832,.015,z+.118);arms(1.721,.31);
         can.position.set(x+.48,.721,z+.336);
-        can.rotation.z=prefs.water&&t<1.12?.78:.07;
+        can.rotation.z=pouring?.78:.07;
         drops.forEach((d,i)=>{
           const f=(t*1.6+i/7)%1;
           d.position.set(x+.115-.172*f,.663-.301*f,z+.263+.04*Math.sin(i*4));
@@ -203,5 +216,12 @@ export function homeEffects(scene,{actor,parts,shade,eyes},round){
         return [[x+.27,.803,z+.12],[-.096,.483,1],2.86,2.52];
     }
   }
-  return pose;
+  // Guest models are pooled across rooms. Props outside the actor (including
+  // floating Zs) must disappear even when no new pose arrives on departure.
+  function hide(){
+    props.visible=tray.visible=false;
+    actor.rotation.x=0;
+    parts.LeftLeg.visible=parts.RightLeg.visible=true;
+  }
+  return {pose,hide};
 }

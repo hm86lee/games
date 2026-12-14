@@ -4,7 +4,7 @@ import {furnishings,rooms,roomAt} from './plan.mjs';
 export const stations=[];
 function station(kind,label,item,x,z,height){
   const [,cx,cz,w,d]=item;
-  stations.push({kind,label,room:roomAt({x:cx,z:cz}),goal:{x,z},cx,cz,w,d,height});
+  stations.push({id:stations.length,kind,label,room:roomAt({x:cx,z:cz}),goal:{x,z},cx,cz,w,d,height});
 }
 for(const item of furnishings){
   const [kind,x,z,w]=item;
@@ -107,7 +107,7 @@ export function homePlay(view,$,sound,notice,goInside,svg){
   function advance(changeSnack=false){
     const a=view.home.active;
     if(!a)return;
-    a.elapsed=0;
+    a.elapsed=0;a.step=(a.step+1)%256;
     switch(a.kind){
       case 'toilet':
         sound.tone(392,.25);sound.tone(262,.48,.13);
@@ -134,7 +134,7 @@ export function homePlay(view,$,sound,notice,goInside,svg){
     const h=view.home;
     if(h.active){h.active.elapsed+=dt;return;}
     if(!h.pending||h.route.length)return;
-    h.active={...h.pending,index:0,elapsed:0};
+    h.active={...h.pending,index:0,elapsed:0,step:0};
     h.pending=null;view.walking=false;
     notice('');refresh();sound.tone(659,.25);
   }

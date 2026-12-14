@@ -1,5 +1,7 @@
 import {coats,label} from './together.mjs';
 import {delta} from './walk.mjs';
+import {labels} from './activity.mjs';
+import {BOAT,boatPosition} from './outings.mjs';
 
 export const moods=['손 흔들기','목례','박수','점프','하트','웃음','응원'];
 export const glyphs=[
@@ -17,7 +19,11 @@ export function socialUI(view,halt,notice,sound,duo){
   const peers=()=>[...party.peers.values()];
   const find=sid=>peers().find(p=>p.sid===sid);
   const here=()=>view.home||view.yard||view;
-  const distance=p=>Math.hypot(here().p.x-p.x,here().p.z-p.z);
+  const riding=p=>p.activity?.kind===BOAT;
+  const distance=p=>{
+    const {x,z}=riding(p)?boatPosition(p.activity,party.now()):p;
+    return Math.hypot(here().p.x-x,here().p.z-z);
+  };
   const sorted=()=>peers().filter(p=>p.social&&!p.private).sort((a,b)=>distance(a)-distance(b));
   let selected,reply,replyUntil=0,lastHint='';
   function dismiss(){
@@ -26,6 +32,7 @@ export function socialUI(view,halt,notice,sound,duo){
   }
   function select(p=sorted()[0]){
     if(!p?.social||p.private||view.mode||duo.busy||view.home?.active)return;
+    if(riding(p)){$('map').click();return;}
     $('more').textContent='함께 놀기';$('more').hidden=here()!==view;
     halt();notice('');
     selected=view.selected=p;
@@ -41,7 +48,7 @@ export function socialUI(view,halt,notice,sound,duo){
     select(list[(list.indexOf(selected)+1)%list.length]);
   }
   function refresh(){
-    if(selected&&(selected.private||find(selected.sid)!==selected))dismiss();
+    if(selected&&(selected.private||riding(selected)||find(selected.sid)!==selected))dismiss();
     if(!selected)return;
     $('switch').textContent=label(selected);
     const far=distance(selected)>5;
@@ -111,7 +118,8 @@ export function socialUI(view,halt,notice,sound,duo){
     if(reply&&(reply.private||view.home?.active||reply.hidden||party.now()>replyUntil||find(reply.sid)!==reply||distance(reply)>5))reply=null;
     $('reply').hidden=!reply;
     const first=!duo.busy&&party.self&&!selected&&!view.mode&&!view.home?.active&&!view.dest&&sorted()[0];
-    const hint=first?label(first)+(distance(first)<=5?' · 인사하기':view.yard?' · 다가가기':' · 지도 보기'):'';
+    const doing=first&&!first.hidden&&labels[first.activity?.kind];
+    const hint=first?label(first)+' · '+(doing||(distance(first)<=5?'인사하기':view.yard?'다가가기':'지도 보기')):'';
     if(lastHint!==hint){
       $('near').hidden=!hint;$('near').textContent=hint;lastHint=hint;
     }

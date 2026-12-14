@@ -308,5 +308,15 @@
     "scope": ["site/games/gwanggyo-lake/", "workers/lake/", "scripts/", "docs/gwanggyo-lake.md", "docs/gwanggyo-social.md"],
     "acceptance": ["첫 입장에서 머리·얼굴·옷·장식을 미리 보고 선택, 이전 옷·꽃·랜턴과 도시락 복원", "같은 호수의 집과 학교 운동장에서 이동·인사·옷 변경 동기화, 다른 공간과 비공개 활동 분리", "한국 시각 다섯 배경과 오리·뱀·까치·고라니 확인", "320px 터치와 키보드, 두 세션과 재접속, Worker·Pages 배포 뒤 공개 검수"],
     "evidence": "docs/gwanggyo-lake.md#함께-보는-하루"
+  },
+  {
+    "id": "GL-118",
+    "title": "광교호수공원 · 친구의 놀이와 집 안 활동 실시간 표시",
+    "state": "done",
+    "kind": "code",
+    "dependsOn": ["GL-117"],
+    "scope": ["site/games/gwanggyo-lake/", "workers/lake/", "scripts/", "docs/gwanggyo-social.md"],
+    "acceptance": ["관찰자 화면에서 혼자 또는 둘이 탄 배의 이동·조향·하선과 공원 놀이 확인", "침대와 가구 위치에 맞는 친구의 동작, 종료·늦은 입장·재접속·퇴장 확인", "화장실과 숨은 정답, 개인 저장 보호 및 이전 통신 호환", "320px 터치와 키보드, Worker 및 Pages 배포 후 공개 검증"],
+    "evidence": "docs/gwanggyo-social.md#친구의-활동-보기"
   }
 ]

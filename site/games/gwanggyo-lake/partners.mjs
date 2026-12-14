@@ -56,7 +56,7 @@ export function partners(view,halt,notice,sound,close,capture){
       if(!who)return;
       const {x,z,face,seated,walking}=sample(pair,i,now);
       if(who===view)view.p={x,z};
-      else Object.assign(who,{x,z});
+      else Object.assign(who,{x,z,activity:null});
       Object.assign(who,{face,seated,walking,pair,side:i,feeling:null,waveUntil:0});
     });
   }
@@ -189,7 +189,7 @@ export function partners(view,halt,notice,sound,close,capture){
   function refresh(p,disabled){
     if(!p)return;
     Array.from($('choices').children).forEach((b,i)=>{
-      b.disabled=disabled||view.seated||p.seated||p.walking||!!p.pair||!!ask||
+      b.disabled=disabled||view.seated||p.seated||p.walking||!!p.pair||p.activity?.kind>=HIDE||!!ask||
         i>=HIDE&&(nearby(view.p)!==siteFor(i)||nearby(p)!==siteFor(i))||
         i===SIT&&(nearby(view.p)!==0||nearby(p)!==0);
       if(i>=HIDE)b.hidden=nearby(view.p)!==siteFor(i);

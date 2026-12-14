@@ -24,6 +24,10 @@ export function initial(kind,now,lead=0){
 }
 export const laneAt=(s,now)=>s.from+(s.lane-s.from)*Math.min(1,Math.max(0,(now-s.turn)/900));
 export const lapAt=(s,now)=>Math.max(0,now-s.at)/course;
+export function boatPosition(s,now){
+  const angle=(lapAt(s,now)%1)*Math.PI*2,r=18+laneAt(s,now)*4;
+  return {x:Math.sin(angle)*r,z:Math.cos(angle)*r,angle};
+}
 export const underArch=(s,now)=>s.jet&&s.jetAt<=now&&laneAt(s,now)<-.45&&Math.abs(lapAt(s,now)%1-.32)<.037;
 export const swappable=(s,now)=>s.kind===HIDE?s.won:s.kind===BOAT?lapAt(s,now)>=1:s.kind===BOX?s.cells.some(Boolean):true;
 

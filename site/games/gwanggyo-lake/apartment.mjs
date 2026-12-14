@@ -3,6 +3,7 @@ import {texture,glow} from './park.mjs';
 import {slabs,walls,thickness,furnishings} from './plan.mjs';
 import {stations} from './home-play.mjs';
 import {homeEffects} from './home-effects.mjs';
+import {BOX} from './outings.mjs';
 
 const tau=2*Math.PI;
 const oak=0xb8744e,walnut=0x774531,cream=0xffecd0,porcelain=0xfffaf2,teal=0x346063;
@@ -429,16 +430,41 @@ export function apartment(){
     const {x,z}=ray.ray.intersectPlane(ground,new T.Vector3());
     if(x>=0&&z>=0&&x<=16&&z<=11.2)return {x,z};
   }
-  let pose;
-  function draw(renderer,aspect,home,player,reduced,period){
+  let local,watching;
+  function seats(active,self,peers){
+    const occupants=new Map(),slots=new Map();
+    function add(station,id){
+      if(station==null)return;
+      if(!occupants.has(station))occupants.set(station,[]);
+      occupants.get(station).push(id);
+    }
+    add(active?.id,self);
+    for(const [id,peer] of peers)add(peer.activity?.station,id);
+    for(const ids of occupants.values())if(ids.length>1){
+      ids.sort((a,b)=>a-b).forEach((id,i)=>slots.set(id,{i,n:ids.length}));
+    }
+    return slots;
+  }
+  function visitor(guest,activity,now,reduced,slot){
+    const station=stations[activity?.station];
+    if(!station||station.kind==='toilet')return;
+    const lunch=activity.kind===BOX&&station.kind==='snack';
+    if(station.kind!==activity.kind&&!lunch)return;
+    const active={...station,index:activity.index,elapsed:lunch?0:Math.max(0,(now-activity.at)/1000)};
+    if(active.kind==='tv')watching=active;
+    guest.indoor??=homeEffects(scene,guest,round,true);
+    guest.indoor.pose({p:guest.peer,face:guest.peer.face,active},reduced,null,slot);
+  }
+  function draw(renderer,aspect,home,player,reduced,period,slot){
     if(backgroundPeriod!==period){
       scene.background?.dispose();
       scene.background=windowSky(period);
       backgroundPeriod=period;
     }
     const {p,route,closeUp}=home;
-    pose??=homeEffects(scene,player,round);
-    const shot=pose(home,reduced);
+    local??=homeEffects(scene,player,round);
+    const shot=local.pose(home,reduced,watching,slot);
+    watching=null;
     for(const kind in cutaways)cutaways[kind].visible=kind!==home.active?.kind;
     halo.visible=!shot;
     halo.position.set(p.x,.02,p.z);
@@ -457,5 +483,5 @@ export function apartment(){
     renderer.shadowMap.enabled=true;
     renderer.render(scene,camera);
   }
-  return {scene,camera,draw,floorPoint};
+  return {scene,camera,draw,floorPoint,visitor,seats};
 }

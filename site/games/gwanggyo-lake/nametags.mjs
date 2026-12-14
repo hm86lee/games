@@ -1,6 +1,8 @@
 import * as T from '../school-days/vendor/three.module.min.js';
 import {clamp} from './walk.mjs';
 import {coats,label} from './together.mjs';
+import {labels} from './activity.mjs';
+import {BOAT} from './outings.mjs';
 
 // Project the same interpolated 3D positions as the renderer. DOM text stays
 // legible on narrow displays and is never part of the saved canvas or mirror.
@@ -20,9 +22,11 @@ export function nameTags(){
     const visible=new Set(),rows=[];
     function place(person,model,mine){
       const {actor,avatar,badge,pin,headroom}=model;
-      if(!actor.visible||actor.position.distanceTo(local.actor.position)>18)return;
+      const kind=person.activity?.kind;
+      if(!actor.visible||actor.position.distanceTo(local.actor.position)>(kind===BOAT?60:18))return;
       point.copy(actor.position);
-      point.y+=actor.scale.y*Math.max(1.89+avatar.position.y+headroom,badge.visible?badge.position.y+.35:0);
+      if(kind==='rest'){point.z-=.76;point.y+=.64;}
+      else point.y+=actor.scale.y*Math.max(1.89+avatar.position.y+headroom,badge.visible?badge.position.y+.35:0);
       point.project(camera);
       if(Math.abs(point.x)>1||Math.abs(point.y)>1||Math.abs(point.z)>1)return;
       if(pin)pin.visible=false;
@@ -36,6 +40,8 @@ export function nameTags(){
         layer.append(tag);tags.set(id,tag);
       }
       if(tag.dataset.style!==model.style)tag.dataset.style=model.style;
+      const activity=person.hidden?'':labels[kind]||'';
+      if(tag.dataset.activity!==activity)tag.dataset.activity=activity;
       let name=mine?view.nick||'나':label(person);
       if(mine&&view.duplicate)name+=' · '+self;
       if(tag.textContent!==name)tag.textContent=name;
