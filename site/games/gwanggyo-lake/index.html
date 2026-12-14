@@ -28,7 +28,8 @@
       </nav>
     </header>
     <div class="company">
-      <button id="friends" class="glass" data-icon="group" aria-haspopup="dialog" title="함께 걷기 (P)"><span id="presence" aria-live="polite">함께 걷기</span></button>
+      <button id="friends" class="glass" data-icon="group" aria-haspopup="dialog" title="함께 걷기 (P)"><span><small id="soloStatus">혼자 걷는 중</small><span id="presence" aria-live="polite">함께 걷기</span></span></button>
+      <button id="quickJoin" class="glass gold">1번 호수 입장</button>
       <button id="hello" class="glass" data-icon="hand" hidden title="손 흔들기 (H)">손 흔들기</button>
     </div>
     <button id="near" class="glass" hidden title="친구 선택 (F)"></button>
@@ -68,14 +69,14 @@
       <small id="mapHint">장소를 고르면 가까운 길로 걸어가요.</small>
     </section>
     <section id="together" hidden>
-      <p>친구와 같은 번호를 고르세요.<br>한 호수에 8명까지 함께 걸어요.</p>
+      <p>두 화면에서 같은 번호를 눌러요.<br>방 이름 옆에 인원수가 표시돼요.</p>
       <div id="rooms">
         <button>1번 호수</button><button>2번 호수</button><button>3번 호수</button>
       </div>
       <p id="companyStatus" role="status"></p>
       <label>요청 받지 않기<input id="quiet" type="checkbox"></label>
       <button id="leave" hidden>나가서 혼자 걷기</button>
-      <small>공개 산책방에서는 게임 속 위치와 동작만 보여요. 이름이나 실제 위치는 묻지 않아요.</small>
+      <small>공개 산책방은 최대 8명이에요. 게임 속 위치와 동작만 보여요. 이름이나 실제 위치는 묻지 않아요.</small>
     </section>
     <section id="lantern" hidden>
       <button id="wind" aria-label="태엽 한 칸 감기">

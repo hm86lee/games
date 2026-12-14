@@ -311,7 +311,7 @@ export async function makeScene(canvas) {
       root.rotation.y+=delta(root.rotation.y,dir)*mix;
       const dx=pos.x-actor.position.x,dz=pos.z-actor.position.z;
       const depth=dx*Math.sin(yaw)+dz*Math.cos(yaw);
-      root.visible=!!peer.pair||depth<0||depth>zoom+1||Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))>.55;
+      root.visible=peer===view.selected||!!peer.pair||depth<0||depth>zoom+1||Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))>.55;
       if(view.pair?.kind===PHOTO&&peer!==view.partner)root.visible=false;
       if(peer===view.selected){
         highlight.visible=true;highlight.position.set(pos.x,deck+.023,pos.z);
@@ -359,11 +359,26 @@ export async function makeScene(canvas) {
       target.set(center.x,deck+1.08,center.z);
       camera.near=.18;
     }else{
-      const dist=zoom*(seated?1.14:1);
-      const cx=actor.position.x, cz=actor.position.z;
+      // A tall phone can crop the second coat even at the spawn point.
+      const portrait=camera.aspect<.82;
+      const halfWidth=portrait?camera.aspect*Math.tan(33*Math.PI/180):camera.aspect*Math.tan(28.5*Math.PI/180);
+      let dist=zoom*(seated?1.14:1),direction=yaw;
+      let cx=actor.position.x,cz=actor.position.z;
+      if(portrait&&peers.size&&!seated)dist=Math.max(dist,1.8/halfWidth);
+      const friend=guests.get(view.selected?.id)?.actor.position;
+      if(friend){
+        const dx=friend.x-cx,dz=friend.z-cz,gap=Math.hypot(dx,dz);
+        if(gap<=5.1){
+          // Frame a selected walker even when between the camera and my coat.
+          direction=Math.atan2(-dz,dx);
+          if(Math.cos(direction-yaw)<0)direction+=Math.PI;
+          cx+=dx/2;cz+=dz/2;
+          dist=Math.max(zoom,(gap/2+.68)/halfWidth);
+        }
+      }
       const height=seated?1.09:view.selected&&camera.aspect<.82&&!reduced?.78:1.48;
       const rise=dist*Math.tan(pitch);
-      camera.position.set(cx+Math.sin(yaw)*dist,deck+height+rise,cz+Math.cos(yaw)*dist);
+      camera.position.set(cx+Math.sin(direction)*dist,deck+height+rise,cz+Math.cos(direction)*dist);
       target.set(cx,deck+height,cz);
       camera.near=.18;
     }

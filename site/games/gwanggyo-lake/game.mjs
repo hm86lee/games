@@ -151,6 +151,7 @@ function company({phase,room,self,peers}){
   const text={solo:'함께 걷기',joining:'연결 중…',retry:'다시 연결 중…',offline:'연결 기다리는 중',
     live:room+'번 호수 · '+count+'명'}[phase];
   $('friends').dataset.phase=phase;
+  $('soloStatus').hidden=$('quickJoin').hidden=phase!=='solo';
   $('presence').textContent=text;
   $('companyStatus').textContent=live?text+' · 나는 노란 비옷이에요.':room?room+'번 호수 · '+text:'';
   $('hello').hidden=!live;
@@ -181,11 +182,16 @@ view.party=together(view,company,notice,msg=>{
 const duo=partners(view,halt,notice,sound,close,()=>scene.capture(view,save,remember));
 const social=socialUI(view,halt,notice,sound,duo);
 $('friends').onclick=()=>open('together','함께 걷기');
-Array.from($('rooms').children).forEach((b,i)=>b.onclick=()=>{
-  close();
-  if(b.getAttribute('aria-current')!=='true')view.party.join(i+1);
+function enterRoom(n){
+  view.party.join(n);
   if(!navigator.onLine)notice('인터넷이 연결되면 함께 걸어요. 지금은 혼자 걸을 수 있어요.');
   canvas.focus();
+}
+$('quickJoin').onclick=()=>enterRoom(1);
+Array.from($('rooms').children).forEach((b,i)=>b.onclick=()=>{
+  close();
+  if(b.getAttribute('aria-current')!=='true')enterRoom(i+1);
+  else canvas.focus();
 });
 $('leave').onclick=()=>{
   close();view.party.stop();notice('혼자 산책을 이어가요.');canvas.focus();
@@ -480,7 +486,7 @@ makeScene(canvas).then(s=>{
   scene=s;hud();soundUI();
   frame(performance.now());
   main.hidden=false;$('loading').hidden=true;
-  notice('바닥을 눌러 걷고, 화면을 끌어 둘러봐요.',5200);
+  notice('친구와 만나려면 둘 다 1번 호수에 입장해요.',6500);
   if(save.sound){
     const resume=()=>{
       sound.update(save);

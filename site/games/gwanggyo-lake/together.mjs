@@ -1,4 +1,5 @@
 const endpoint='wss://lake.tiny-playground-kr.workers.dev/v1/';
+const awayLimit=3*60*1000;
 export const coats=['#53d9be','#ff886f','#8cc8ff','#c2a1ff','#eb80be','#abe074','#ffa564','#56d1ef'];
 export const names=['민트','산호','하늘','보라','분홍','연두','귤빛','바다'];
 const validId=id=>Number.isInteger(id)&&id>=1&&id<=coats.length;
@@ -23,8 +24,11 @@ export function together(view,refresh,notice,event){
     phase=next;
     refresh({phase,room,self,peers});
   }
+  function suspendChecks(){
+    clearTimeout(timer);clearTimeout(ping);
+  }
   function clear(){
-    clearTimeout(timer);clearTimeout(retry);clearInterval(ping);
+    suspendChecks();clearTimeout(retry);clearTimeout(away);
     const old=socket;
     socket=null;self=0;sid=null;lastWave=0;event({type:'clear'});peers.clear();previous='';
     old?.close();
@@ -45,6 +49,19 @@ export function together(view,refresh,notice,event){
     status('retry');
     retry=setTimeout(connect,Math.min(20000,1000*2**(attempt-1))+Math.random()*400);
   }
+  // Background tabs can deliver timers long before queued WebSocket events.
+  // Only a fresh, foreground ping may decide that an open socket went stale.
+  function check(timeout=12000){
+    suspendChecks();
+    if(document.hidden)return;
+    if(socket?.readyState!==1){lost();return;}
+    socket.send('ping');
+    timer=setTimeout(lost,timeout);
+  }
+  function scheduleCheck(){
+    suspendChecks();
+    if(!document.hidden)ping=setTimeout(check,25000);
+  }
   function publish(now){
     if(view.pair||!self||now-lastSend<150||socket.readyState!==1||socket.bufferedAmount>1024)return;
     lastSend=now;
@@ -60,7 +77,7 @@ export function together(view,refresh,notice,event){
     peers.set(id,peer);
   }
   function receive(data){
-    if(data==='pong'){clearTimeout(timer);return;}
+    if(data==='pong'){if(self)scheduleCheck();return;}
     let msg;
     try{msg=JSON.parse(data);}catch{return;}
     if(msg?.type==='clock'){
@@ -90,13 +107,9 @@ export function together(view,refresh,notice,event){
         if(x)view.p={x,z:Math.sqrt(32**2-x**2)};
       }
       lastSend=-Infinity;publish(performance.now());
-      ping=setInterval(()=>{
-        if(socket?.readyState!==1){lost();return;}
-        socket.send('ping');
-        timer=setTimeout(lost,12000);
-      },25000);
+      scheduleCheck();
       status('live');
-      notice(room+'번 호수에 왔어요. 손을 흔들어 보세요!');
+      notice(peers.size?'친구가 있어요. 비옷을 눌러 인사해요.':'친구도 '+room+'번 호수에 들어오면 만날 수 있어요.',5500);
     }else if(self===id&&msg.type==='stand'){
       view.seated=false;view.changed=true;
       notice('벤치 두 자리가 모두 찼어요.');
@@ -146,7 +159,14 @@ export function together(view,refresh,notice,event){
     if(room){clear();status('offline');}
   }
   function resume(){
-    if(room&&!socket&&phase==='offline'){attempt=0;connect();}
+    clearTimeout(away);
+    if(!room||document.hidden||!navigator.onLine)return;
+    if(!socket&&phase==='offline'){attempt=0;connect();}
+    else if(socket&&self)check(5000);
+    else if(socket){
+      clearTimeout(timer);
+      timer=setTimeout(lost,13000);
+    }
   }
   window.addEventListener('offline',pause);
   window.addEventListener('online',resume);
@@ -154,8 +174,10 @@ export function together(view,refresh,notice,event){
   window.addEventListener('pageshow',resume);
   document.addEventListener('visibilitychange',()=>{
     clearTimeout(away);
-    if(document.hidden)away=setTimeout(pause,15000);
-    else resume();
+    if(!document.hidden){resume();return;}
+    if(!room)return;
+    suspendChecks();
+    away=setTimeout(pause,awayLimit);
   });
   return {join,stop,wave,publish,peers,now,send,get sid(){return sid;},get self(){return self;}};
 }

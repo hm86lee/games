@@ -64,7 +64,11 @@ export function socialUI(view,halt,notice,sound,duo){
   duo.choices(()=>selected,dismiss);
   $('dismiss').onclick=dismiss;
   $('switch').onclick=cycle;
-  $('near').onclick=()=>select();
+  $('near').onclick=()=>{
+    const first=sorted()[0];
+    if(first&&distance(first)>5)$('map').click();
+    else select(first);
+  };
   $('hideFriend').onclick=()=>{
     selected.hidden=!selected.hidden;
     party.send('hide',+selected.hidden,selected.sid);
@@ -106,7 +110,7 @@ export function socialUI(view,halt,notice,sound,duo){
     if(reply&&(reply.hidden||party.now()>replyUntil||find(reply.sid)!==reply||distance(reply)>5))reply=null;
     $('reply').hidden=!reply;
     const first=!duo.busy&&party.self&&!selected&&!view.mode&&!view.dest&&sorted()[0];
-    const hint=first&&distance(first)<=5?label(first)+' · 인사하기':'';
+    const hint=first?label(first)+(distance(first)<=5?' · 인사하기':' · 지도 보기'):'';
     if(lastHint!==hint){
       $('near').hidden=!hint;$('near').textContent=hint;lastHint=hint;
     }

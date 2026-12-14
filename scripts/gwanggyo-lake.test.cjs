@@ -238,3 +238,49 @@ test('two contributors complete one shared ribbon and only neighbours hear valid
   c.close();
   assert.equal(a.data.pair,undefined);
 });
+
+test('phone app switching keeps the room, rechecks stalled sockets, and releases a long absence',async t=>{
+  const {together}=await import('../site/games/gwanggyo-lake/together.mjs');
+  const sockets=[],phases=[];
+  class Socket {
+    readyState=1;
+    bufferedAmount=0;
+    sent=[];
+    constructor(){sockets.push(this);}
+    send(data){this.sent.push(data);}
+    close(){this.readyState=3;this.onclose({code:1000});}
+    hello(){this.onmessage({data:JSON.stringify({type:'hello',id:1,peers:[{id:2,p:[125,3198,314,0]}]})});}
+  }
+  const win=new EventTarget(),doc=new EventTarget();
+  const hide=value=>{doc.hidden=value;doc.dispatchEvent(new Event('visibilitychange'));};
+  for(const [k,value] of Object.entries({window:win,document:doc,navigator:{onLine:true},WebSocket:Socket})){
+    const old=Object.getOwnPropertyDescriptor(globalThis,k);
+    Object.defineProperty(globalThis,k,{configurable:true,value});
+    t.after(()=>old?Object.defineProperty(globalThis,k,old):delete globalThis[k]);
+  }
+  t.mock.timers.enable({apis:['setTimeout']});
+  const tick=ms=>t.mock.timers.tick(ms);
+  const party=together({p:{x:0,z:32},face:0},s=>phases.push(s.phase),()=>{},()=>{});
+  assert.equal(sockets.length,0);
+  party.join(1);sockets[0].hello();
+  tick(25000);assert.equal(sockets[0].sent.at(-1),'ping');
+  hide(true);tick(60000);
+  assert.equal(sockets[0].readyState,1);
+  assert.equal(party.peers.size,1);
+  hide(false);
+  assert.deepEqual(sockets[0].sent.slice(-2),['ping','ping']);
+  sockets[0].onmessage({data:'pong'});
+  tick(12000);assert.equal(phases.at(-1),'live');
+  hide(true);tick(16000);hide(false);
+  // An OS-discarded socket can still look open but won't answer the check.
+  tick(5001);assert.equal(phases.at(-1),'retry');
+  tick(1600);assert.equal(sockets.length,2);
+  sockets[1].hello();
+  hide(true);tick(180001);
+  assert.equal(sockets[1].readyState,3);
+  assert.equal(party.peers.size,0);
+  hide(false);sockets[2].hello();
+  party.stop();hide(true);hide(false);tick(250000);
+  assert.equal(phases.at(-1),'solo');
+  assert.equal(sockets.length,3);
+});

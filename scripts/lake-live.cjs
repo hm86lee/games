@@ -5,6 +5,7 @@ const {once}=require('node:events');
 const {mkdirSync}=require('node:fs');
 const base='https://hm86lee.github.io/games/';
 const social=process.argv.includes('--social');
+const switching=process.argv.includes('--switch');
 const preview=process.argv.includes('--preview');
 
 (async()=>{
@@ -18,10 +19,10 @@ const preview=process.argv.includes('--preview');
       await once(server,'listening');
     }
     mkdirSync('.harness',{recursive:true});
-    async function visit(mobile){
+    async function visit(mobile,width){
       const context=await browser.newContext({
         serviceWorkers:preview?'block':'allow',
-        viewport:mobile?{width:320,height:568}:{width:1140,height:680},
+        viewport:width?{width,height:Math.round(width*2.22)}:mobile?{width:320,height:568}:{width:1140,height:680},
         isMobile:mobile,hasTouch:mobile
       });
       if(preview)await context.route(base+'**',async route=>{
@@ -42,13 +43,19 @@ const preview=process.argv.includes('--preview');
       expect(events).toHaveLength(0);
       return {page,events,context};
     }
-    const a=await visit(false),b=await visit(true);
+    const a=switching?await visit(true,360):await visit(false);
+    const b=await visit(true,switching?320:undefined);
     const count=(client,room,n)=>expect(client.page.locator('#presence')).toHaveText(room+'번 호수 · '+n+'명',{timeout:20000});
     const shot=(client,name)=>client.page.screenshot({path:'.harness/lake-'+name+'.jpg',quality:90});
     const choose=async room=>{
       await b.page.tap('#friends');
       await b.page.getByRole('button',{name:room+'번 호수',exact:true}).tap();
     };
+    if(switching){
+      await switchBrowsers(a,b,shot,count);
+      expect(errors).toEqual([]);
+      return;
+    }
     await a.page.keyboard.press('p');
     await a.page.keyboard.press('Tab');
     await a.page.keyboard.press('Tab');
@@ -102,6 +109,44 @@ const preview=process.argv.includes('--preview');
     server?.close();
   }
 })().catch(error=>{console.error(error);process.exitCode=1;});
+
+async function switchBrowsers(a,b,shot,count){
+  // Headless Chromium keeps both contexts visible. Only simulate the browser
+  // visibility event. Network, worker, timers and rendering remain real.
+  const hide=(p,hidden)=>p.page.evaluate(hidden=>{
+    Object.defineProperties(document,{
+      hidden:{configurable:true,value:hidden},
+      visibilityState:{configurable:true,value:hidden?'hidden':'visible'}
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+  },hidden);
+  for(const client of [a,b])await expect(client.page.locator('#soloStatus')).toBeVisible();
+  await shot(b,'switch-entry');
+  await a.page.tap('#quickJoin');
+  await count(a,1,1);
+  await hide(a,true);
+  await b.page.tap('#quickJoin');
+  await count(b,1,2);
+  await b.page.waitForTimeout(27000);
+  await count(b,1,2);
+  await expect(b.page.locator('#near')).toBeVisible();
+  await shot(b,'switch-kept');
+  await hide(b,true);await hide(a,false);
+  await count(a,1,2);
+  await a.page.waitForTimeout(18000);
+  await count(a,1,2);
+  await shot(a,'switch-back');
+  await hide(b,false);
+  await b.page.tap('#hello');
+  await expect.poll(()=>a.events.some(e=>e.type==='wave')).toBe(true);
+  for(const client of [a,b]){
+    expect(client.events.filter(e=>e.type==='hello')).toHaveLength(1);
+    expect(client.events.filter(e=>e.type==='leave')).toHaveLength(0);
+  }
+  await b.page.tap('#friends');await b.page.tap('#leave');
+  await count(a,1,1);
+  console.log('One-tap join, two portrait contexts, 27 s + 18 s hidden, same sockets, wave and leave passed.');
+}
 
 async function playTogether(a,b,shot,count,choose){
   const desktop=a.page,mobile=b.page;

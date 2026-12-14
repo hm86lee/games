@@ -228,5 +228,15 @@
     "scope": ["site/games/gwanggyo-lake/", "workers/lake/", "scripts/", "docs/gwanggyo-lake.md", "docs/gwanggyo-social.md"],
     "acceptance": ["빛길·건반·반딧불이·사진을 두 세션으로 확인, 8명 측정과 검증·공개 배포", "키보드와 320px 터치에서 기존 혼자 걷기 유지"],
     "evidence": "docs/gwanggyo-social.md"
+  },
+  {
+    "id": "GL-110",
+    "title": "광교호수공원 · 모바일 브라우저를 전환해도 친구 만나기",
+    "state": "done",
+    "kind": "code",
+    "dependsOn": ["GL-109"],
+    "scope": ["site/games/gwanggyo-lake/", "scripts/browser/", "scripts/gwanggyo-lake.test.cjs", "scripts/lake-live.cjs", "docs/gwanggyo-lake.md"],
+    "acceptance": ["혼자 걷기와 같은 방 입장법을 명확히 구분", "320px 터치로 한 브라우저를 15초 넘게 숨긴 뒤 다른 브라우저에서 같은 방의 두 캐릭터와 응답 확인", "복귀 시 연결 확인·복구, 방 전환과 명시적 퇴장, 오프라인 유지"],
+    "evidence": "docs/gwanggyo-lake.md#모바일에서-두-브라우저로-만나기"
   }
 ]

@@ -26,6 +26,8 @@ nav{gap:4px}
 .company{display:flex;align-self:start;gap:6px;margin:8px 0 auto}
 .company button{padding:0 15px;gap:7px;font-size:14px}
 .company svg{color:var(--honey)}
+#soloStatus{margin:0;font-size:10px;line-height:1.1}
+#quickJoin{color:#392516;backdrop-filter:none}
 #friends[data-phase=live] svg{color:#84f0c6}
 #hello{background:#17454bdf}
 #rooms{display:flex;gap:7px;margin:17px 0 12px}
