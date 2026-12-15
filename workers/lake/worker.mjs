@@ -1,6 +1,7 @@
 // All presence lives on the sockets. No database rows or user profiles.
 import {actions,begin,journey,packet,WALK,PHOTO,SIT} from '../../site/games/gwanggyo-lake/duet.mjs';
 import {nickname} from '../../site/games/gwanggyo-lake/nickname.mjs';
+import {checkChat,chatInterval,repeatInterval} from '../../site/games/gwanggyo-lake/chat-rules.mjs';
 import {HIDE,SOAP,BOAT,initial,change,siteFor} from '../../site/games/gwanggyo-lake/outings.mjs';
 import {readActivity,spectatorGame} from '../../site/games/gwanggyo-lake/activity.mjs';
 import {nearby} from '../../site/games/gwanggyo-lake/walk.mjs';
@@ -50,6 +51,22 @@ function broadcast(room,message,filter=()=>true){
   for(const member of room)if(filter(member.s))send(member,message);
 }
 const area=s=>s.space??0;
+const chatting=s=>s.chat&&s.p&&s.p[3]!==3;
+function chat(room,me,cmd,now){
+  const a=me.s;
+  const reject=error=>send(me,{type:'chatError',error});
+  if(cmd.length!==3||cmd[2]!==area(a)||!chatting(a))return reject('unavailable');
+  if(now-a.saidAt<chatInterval)return reject('wait');
+  const {text,key,error}=checkChat(cmd[1]);
+  if(error)return reject(error);
+  // Keep only a short-lived repeat check in the attachment, never the text.
+  let hash=0;
+  for(const ch of key)hash=Math.imul(hash,31)+ch.codePointAt(0)|0;
+  if(hash===a.saidHash&&now-a.saidAt<repeatInterval)return reject('repeat');
+  a.saidAt=now;a.saidHash=hash;
+  broadcast(room,{type:'chat',sid:a.sid,space:area(a),text,now},
+    s=>chatting(s)&&area(s)===area(a)&&allowed(a,s));
+}
 const roster=(room,me)=>room.filter(({s})=>s!==me&&s.p&&area(s)===area(me)).map(({s})=>snapshot(s,true));
 const walkingPairs=room=>room.filter(({s})=>s.pair&&s.pair.ids[0]===s.sid&&!s.pair.game).map(m=>m.s.pair);
 function snapshot({id,p,sid,social,nick,style,activity,pair},introduce=false){
@@ -144,7 +161,7 @@ export class LakeRoom {
     settle(room,now);
     this.ctx.acceptWebSocket(socket);
     socket.serializeAttachment({id,sid,p:null,at:now,tokens:20,wave:0,hidden:[]});
-    socket.send(JSON.stringify({type:'hello',id,sid,now,activities:1,peers:roster(room,{})}));
+    socket.send(JSON.stringify({type:'hello',id,sid,now,activities:1,chat:1,peers:roster(room,{})}));
     return true;
   }
   fetch(){
@@ -160,6 +177,7 @@ export class LakeRoom {
     if(op==='join'&&!a.social&&!a.p&&a.sid&&index(value,2)){
       a.social=true;a.quiet=!!value;
       a.games=cmd[3]===1;
+      if(index(cmd[4],2))a.chat=!!cmd[4];
       // Older clients only supply the quiet flag. Invalid labels fall back to coat colour.
       a.nick=nickname(cmd[2]);
       const pairs=walkingPairs(room);
@@ -168,6 +186,11 @@ export class LakeRoom {
       return;
     }
     if(!a.social||!a.p)return;
+    if(op==='chat')return chat(room,me,cmd,now);
+    if(op==='listen'&&a.chat!==undefined&&index(value,2)){
+      a.chat=!!value;
+      return;
+    }
     const b=target&&room.find(m=>m.s.sid===target&&m!==me&&area(m.s)===area(a)&&m.s.p&&m.ws.readyState===1)?.s;
     const fail=()=>send(me,{type:'unavailable'});
     if(area(a)&&!['feel','hide','quiet'].includes(op))return fail();
@@ -253,7 +276,9 @@ export class LakeRoom {
     settle(room,now);
     a.tokens=Math.min(20,a.tokens+Math.max(0,now-a.at)*.012)-1;
     a.at=now;
-    if(a.tokens<0||typeof message!=='string'||message.length>96){
+    // Extended JSON for chat has its own cap. Preserve the original pose limit.
+    if(a.tokens<0||typeof message!=='string'||message.length>256||
+      message.length>96&&!message.startsWith('["chat",')){
       socket.close(1008,'limit');
       return;
     }

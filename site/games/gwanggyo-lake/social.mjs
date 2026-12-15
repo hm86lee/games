@@ -55,7 +55,7 @@ export function socialUI(view,halt,notice,sound,duo){
     duo.refresh(selected,far||selected.hidden);
     $('switch').classList.toggle('multi',sorted().length>1);
     $('range').textContent=far?'조금 더 가까이':selected.hidden?'숨김 중':distance(selected).toFixed(1)+' m';
-    $('hideFriend').textContent=selected.hidden?'숨김 풀기':'요청·표현 숨기기';
+    $('hideFriend').textContent=selected.hidden?'숨김 풀기':'채팅·요청·표현 숨김';
     for(const el of $('social').querySelectorAll('#expressions button,#more'))el.disabled=far||!!selected.hidden;
   }
   function feel(p,i){
@@ -76,12 +76,13 @@ export function socialUI(view,halt,notice,sound,duo){
     if(first&&distance(first)>5&&!view.yard)$('map').click();
     else select(first);
   };
-  $('hideFriend').onclick=()=>{
-    selected.hidden=!selected.hidden;
-    party.send('hide',+selected.hidden,selected.sid);
-    if(selected.hidden){selected.feeling=null;selected.waveUntil=0;if(reply===selected)reply=null;}
+  function hide(peer,hidden){
+    peer.hidden=hidden;
+    party.send('hide',+hidden,peer.sid);
+    if(hidden){peer.feeling=null;peer.waveUntil=0;if(reply===peer)reply=null;}
     refresh();
-  };
+  }
+  $('hideFriend').onclick=()=>hide(selected,!selected.hidden);
   $('quiet').onchange=e=>{
     view.quiet=e.target.checked;
     party.send('quiet',+view.quiet);
@@ -124,5 +125,5 @@ export function socialUI(view,halt,notice,sound,duo){
       $('near').hidden=!hint;$('near').textContent=hint;lastHint=hint;
     }
   }
-  return {event,tick,select,dismiss,cycle,refresh};
+  return {event,tick,select,dismiss,cycle,refresh,hide};
 }

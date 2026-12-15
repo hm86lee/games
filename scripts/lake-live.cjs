@@ -5,7 +5,7 @@ const {once}=require('node:events');
 const {mkdirSync}=require('node:fs');
 const base='https://hm86lee.github.io/games/';
 const {customize,visitSpaces}=require('./lake-spaces.cjs');
-const {observeActivities,observePair}=require('./lake-activities.cjs');
+const {observeActivities,observePair,trackPose}=require('./lake-activities.cjs');
 const spaces=process.argv.includes('--spaces');
 const social=process.argv.includes('--social');
 const switching=process.argv.includes('--switch');
@@ -36,6 +36,7 @@ const preview=process.argv.includes('--preview');
       const page=await context.newPage(),events=[];
       page.on('pageerror',e=>errors.push(e.message));
       page.on('websocket',ws=>{
+        ws.on('framesent',frame=>trackPose(page,frame.payload));
         ws.on('framereceived',frame=>{
           if(frame.payload!=='pong')events.push(JSON.parse(frame.payload));
         });
@@ -71,6 +72,34 @@ const preview=process.argv.includes('--preview');
     await checkNames(a,b);
     console.log('Two independent sessions joined room 3.');
     await shot(a,'together');await shot(b,'touch');
+    if(process.argv.includes('--chat')){
+      await a.page.keyboard.press('t');
+      await a.page.fill('#chatText','호수에서 같이 걸을까?');
+      await a.page.keyboard.press('Enter');
+      await expect(b.page.locator('#unread')).toHaveText('1');
+      await expect(b.page.locator('#nametags b:visible')).toHaveText('호수에서 같이 걸을까?');
+      await shot(b,'live-chat-speech');
+      await b.page.tap('#chatOpen');
+      await expect(b.page.locator('#chatLog')).toContainText('노을토끼');
+      await b.page.tap('#quickChat');
+      await b.page.getByRole('button',{name:'좋아!',exact:true}).tap();
+      await expect(a.page.locator('#chatLog .theirs')).toContainText('좋아!');
+      await shot(b,'live-chat-touch');await shot(a,'live-chat-keys');
+      await b.page.locator('#chatLog .theirs button').tap();
+      await expect(b.page.locator('#chatLog .theirs')).toHaveCount(0);
+      await expect(a.page.locator('#nametags b:visible')).toHaveCount(0,{timeout:10000});
+      await a.page.fill('#chatText','다음에 또 만나!');
+      await a.page.keyboard.press('Enter');
+      await expect(a.page.locator('#chatLog')).toContainText('다음에 또 만나!');
+      await a.page.keyboard.press('Escape');
+      await a.context.setOffline(true);await count(b,3,1);
+      expect(b.events.some(e=>e.type==='chat'&&e.text==='다음에 또 만나!')).toBe(false);
+      await a.context.setOffline(false);await count(a,3,2);await count(b,3,2);
+      await expect(a.page.locator('#chatLog')).toBeEmpty();
+      expect(errors).toEqual([]);
+      console.log('Chat, bubbles, quick reply, hiding and reconnect verified',preview?'with local release':'on Pages');
+      return;
+    }
     if(process.argv.includes('--activities')){
       await a.page.keyboard.press('f');await a.page.click('#more');
       await a.page.locator('#choices button').nth(8).click();await b.page.tap('#accept');

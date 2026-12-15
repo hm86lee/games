@@ -30,7 +30,8 @@
     </header>
     <div class="company">
       <button id="friends" class="glass" data-icon="group" aria-haspopup="dialog" title="산책방 바꾸기 (P)"><span id="presence" aria-live="polite"></span></button>
-      <button id="hello" class="glass" data-icon="hand" hidden title="손 흔들기 (H)">손 흔들기</button>
+      <button id="hello" class="glass" data-icon="hand" hidden title="손 흔들기 (H)" aria-label="손 흔들기"><span>손 흔들기</span></button>
+      <button id="chatOpen" class="glass" data-icon="chat" hidden title="채팅 (T)" aria-haspopup="dialog" aria-keyshortcuts="T">채팅<b id="unread" hidden></b></button>
     </div>
     <button id="watch" class="glass" aria-pressed="false" title="동물 관찰 (N)" hidden></button>
     <button id="near" class="glass" hidden title="친구 선택 (F)"></button>
@@ -67,6 +68,21 @@
       </div>
     </footer>
   </main>
+  <dialog id="chatPanel" aria-labelledby="chatTitle">
+    <div class="bar">
+      <h2 id="chatTitle"></h2>
+      <label>채팅 켜기<input id="chatEnabled" type="checkbox" checked></label>
+      <button id="chatClose" data-icon="close" aria-label="채팅 닫기" autofocus></button>
+    </div>
+    <div id="chatLog" role="log" aria-label="최근 대화" tabindex="0"></div>
+    <div id="phrases" aria-label="빠른 말" hidden></div>
+    <div id="chatStatus" role="status"></div>
+    <form id="chatForm" autocomplete="off">
+      <button id="quickChat" type="button" aria-controls="phrases" aria-expanded="false">빠른 말</button>
+      <input id="chatText" type="text" aria-label="채팅 메시지" placeholder="메시지 쓰기" enterkeyhint="send" spellcheck="false" aria-describedby="chatStatus">
+      <button id="chatSend" class="gold" type="submit">전송</button>
+    </form>
+  </dialog>
   <dialog id="outing" aria-labelledby="gameTitle">
     <div class="bar glass" id="playTop"><strong id="gameTitle"></strong><button id="snap" hidden>사진</button><button id="leaveGame">산책 계속</button></div>
     <div id="field"></div>
@@ -107,7 +123,10 @@
           <option value="3">3번 호수</option>
         </select>
       </label>
-      <label class="entryQuiet"><input id="startQuiet" type="checkbox">친구의 놀이 요청 받지 않기</label>
+      <div class="entryPrefs">
+        <label class="entryQuiet"><input id="startQuiet" type="checkbox">놀이 요청 끄기</label>
+        <label class="entryQuiet"><input id="startChatOff" type="checkbox">채팅 끄기</label>
+      </div>
       <button id="startWalk" class="gold" data-icon="group" type="submit">함께 걷기</button>
       </div>
     </form>
@@ -165,6 +184,7 @@
       <label>바람과 물소리<input id="ambient" type="range" min="0" max="100"></label>
       <label>효과음<input id="effects" type="range" min="0" max="100"></label>
       <label>움직임 줄이기<input id="reduced" type="checkbox"></label>
+      <p>T로 같은 공간의 채팅을 열고 Enter로 보내요. Esc로 닫아요. 채팅창에서 채팅을 끄거나 친구를 숨길 수 있어요.</p>
       <div id="parkHelp">
         <h3>산책하는 법</h3>
         <p>바닥을 누르면 그곳까지 걸어요. 화면을 끌어 둘러보고 휠로 거리를 조절해요. 지도에서 가고 싶은 곳을 골라도 돼요.</p>

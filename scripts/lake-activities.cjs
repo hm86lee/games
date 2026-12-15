@@ -6,13 +6,24 @@ const tag='#nametags [data-self=false]';
 const wait={timeout:20000};
 const see=(page,label)=>expect(page.locator(tag)).toHaveAttribute('data-activity',label,wait);
 const last=p=>p.events.findLast(e=>e.type==='pose')?.activity;
+function trackPose(page,data){
+  if(data==='ping'||data==='wave')return;
+  const packet=JSON.parse(data);
+  if(Number.isInteger(packet[0]))page.lastPose=packet;
+}
 async function observeActivities(a,b){
   await b.tap('#sail');
   await see(a,'보트 타기');
-  const start=await a.locator(tag).getAttribute('style');
+  // The label and its speech bubble move together. Check the visible position.
+  const position=()=>a.locator(tag).boundingBox();
+  const start=await position();
+  expect(start).not.toBeNull();
   await b.tap('#steer0');await b.tap('#spray');
   await expect.poll(()=>[last(a)?.lane,last(a)?.jet],wait).toEqual([-1,1]);
-  await expect(a.locator(tag)).not.toHaveAttribute('style',start,wait);
+  await expect.poll(async()=>{
+    const box=await position();
+    return box?Math.hypot(box.x-start.x,box.y-start.y):0;
+  },wait).toBeGreaterThan(2);
   await shot(a,'boat');
   await a.keyboard.press('m');
   const dot=a.locator('#friendsMap circle');
@@ -38,6 +49,9 @@ async function observeActivities(a,b){
     await expect(b.locator('#playing')).toBeVisible({timeout:40000});
   }
   await b.tap('#visit');await activity('솜이 방','침대에 눕기');
+  // The local controls appear before the next throttled pose. Enter only
+  // after the bedroom activity has been sent, to exercise the initial roster.
+  await expect.poll(()=>b.lastPose?.[4]===1&&Array.isArray(b.lastPose[9]),wait).toBe(true);
   await expect(a.locator(tag)).toHaveCount(0);
   await a.keyboard.press('v');await see(a,'쿨쿨');
   expect(a.events.findLast(e=>e.type==='space').peers[0].activity.kind).toBe('rest');
@@ -84,4 +98,4 @@ async function observePair(page){
   expect(riders[0].at).toBe(riders[1].at);
   await shot(page,'pair');
 }
-module.exports={observeActivities,observePair};
+module.exports={observeActivities,observePair,trackPose};

@@ -4,6 +4,7 @@ import {partners} from './partners.mjs';
 import {nickname,suggestion} from './nickname.mjs';
 import {WALK} from './duet.mjs';
 import {socialUI} from './social.mjs';
+import {chatUI} from './chat.mjs';
 import {makeScene} from './scene.mjs';
 import {soundscape} from './sound.mjs';
 import {playUI} from './play-ui.mjs';
@@ -15,6 +16,7 @@ import {homePlay,roomHint,outfits} from './home-play.mjs';
 
 const $=id=>document.getElementById(id);
 const icons={
+  chat:'M7 18H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-5 4zM7 10h.1m4.9 0h.1m4.9 0h.1',
   rest:'M2 5v15m20 0v-8q0-2-2-2h-9v6M2 16h20M8 11a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   tv:'M2 5h20v13H2zM8 21h8m-6-13 5 3-5 3z',
   snack:'M21 12a9 9 0 1 1-10-9q-1 4 4 4 0 5 6 5M8 10h1m4 5h1m-6 1h1',
@@ -332,6 +334,7 @@ function company({phase,room,self,peers}){
 let windTimer,turns=0;
 view.party=together(view,company,notice,msg=>{
   if(msg.type==='ask'&&view.game&&!view.pair){view.party.send('answer',0,msg.ask.key);return;}
+  chat.event(msg);
   social.event(msg);
   if(msg.type==='clear'){
     if(view.game&&!view.home)view.outings.leave();
@@ -354,6 +357,7 @@ view.party=together(view,company,notice,msg=>{
 });
 const duo=partners(view,halt,notice,sound,close,()=>scene.capture(view,save,remember));
 const social=socialUI(view,halt,notice,sound,duo);
+const chat=chatUI(view,halt,social);
 const saveProfile=dressUp(view,play,outfits,$,frameWelcome);
 view.outfit=()=>play.prefs.outfit;
 view.outings=playUI(view,halt,duo,sound,()=>$('photo').click());
@@ -384,6 +388,7 @@ $('naming').onsubmit=e=>{
   if(!saveProfile())return;
   nick.value=name;
   view.quiet=$('quiet').checked=$('startQuiet').checked;
+  view.chatOff=$('startChatOff').checked;
   view.party.join(Number(startRoom.value),name);
 };
 $('cancelJoin').onclick=()=>view.party.stop();
@@ -558,7 +563,7 @@ $('photo').onclick=()=>scene.capture(view,save,blob=>{
 const arrows=['arrowright','arrowleft','arrowup','arrowdown'];
 window.addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
-  if(welcome.open||view.game)return;
+  if(welcome.open||view.game||chat.open||e.isComposing||e.defaultPrevented)return;
   if(e.metaKey||e.altKey||e.ctrlKey)return;
   if(panel.open){
     if(view.mode==='lantern'&&k==='arrowright'){e.preventDefault();turn();}
@@ -566,6 +571,7 @@ window.addEventListener('keydown',e=>{
     return;
   }
   if(!scene)return;
+  if(k==='t'&&!e.repeat){e.preventDefault();chat.show(true);return;}
   if(space(view)){
     if(k==='escape'&&view.selected){social.dismiss();return;}
     if(!e.repeat&&k==='h')greet();
@@ -765,6 +771,7 @@ function frame(now){
   stamp=now;
   social.tick(dt);update(dt);view.outings.tick();
   view.party.publish(now);
+  chat.sync();
   if(view.mode==='atlas'&&now>=nextMap){
     nextMap=now+150;
     if([...view.party.peers.values()].some(p=>p.activity?.kind===BOAT))companionsOnMap();

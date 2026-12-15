@@ -50,7 +50,8 @@ nav{gap:4px}
 .roomPick{margin-top:15px;min-height:44px}
 #startRoom{min-height:44px;min-width:125px;border:1px solid #ffffff38;border-radius:14px;background:#304760;font:inherit;color:#ffdc99;padding:0 11px;cursor:pointer}
 #naming .entryQuiet{min-height:44px;justify-content:start;gap:8px;font-size:13px;color:#e4ecf6;font-weight:400;cursor:pointer}
-#startQuiet{width:17px;height:17px;margin:0;accent-color:var(--honey)}
+.entryPrefs{display:flex;align-items:center;gap:14px}
+#startQuiet,#startChatOff{width:17px;height:17px;margin:0;accent-color:var(--honey)}
 #startWalk,#cancelJoin{width:100%;min-height:50px;margin-top:7px}
 #joinStatus{padding:8px 0 16px;outline:0}
 #customize,#doneStyle{width:100%;font-size:15px}
@@ -79,15 +80,56 @@ nav{gap:4px}
   #naming label[for=nickname]{position:absolute;clip-path:inset(100%)}
   #naming .roomPick{grid-column:1;font-size:0}
   #startRoom{font-size:14px;width:100%;min-width:0}
-  #naming .entryQuiet{grid-column:2;font-size:12px}
-  #startQuiet{flex:none}
+  #naming .entryPrefs{grid-column:2;display:block}
+  #naming .entryQuiet{font-size:12px;min-height:30px}
   #startWalk{min-height:44px}
 }
 #nametags{pointer-events:none;position:fixed;inset:0;overflow:hidden}
-#nametags span{position:absolute;left:0;top:0;display:flex;align-items:center;gap:5px;border-radius:18px;padding:4px 9px;background:#172238e8;border:1px solid #fff5;box-shadow:0 2px 8px #20183142;font-weight:700;color:#fff9e9;font-size:clamp(12px,1.2vw,14px);white-space:nowrap;line-height:1.2}
+#nametags>div{position:absolute;left:0;top:0;display:grid;justify-items:center;gap:7px;width:max-content}
+#nametags b{position:relative;padding:7px 12px;background:#fff8e6;color:#202635;font-size:14px;line-height:1.4;max-width:min(225px,65vw);overflow-wrap:anywhere;text-align:center;border-radius:15px;box-shadow:0 3px 12px #18122d42}
+#nametags b::after{content:'';position:absolute;top:100%;left:calc(50% - 6px);border:6px solid transparent;border-top-color:#fff8e6}
+#nametags span{display:flex;align-items:center;gap:5px;border-radius:18px;padding:4px 9px;background:#172238e8;border:1px solid #fff5;box-shadow:0 2px 8px #20183142;font-weight:700;color:#fff9e9;font-size:clamp(12px,1.2vw,14px);white-space:nowrap;line-height:1.2}
 #nametags span::before{content:"";height:8px;width:8px;flex:none;border-radius:50%;background:var(--coat)}
 #nametags [data-self=true]{color:#ffe4a2;border-color:#ffdb88bf}
 #nametags span:not([data-activity=""])::after{content:attr(data-activity);color:#9df5e3;font-size:.9em;border-left:1px solid #ffffff52;padding-left:5px}
+#chatOpen{background:#303a5af5;position:relative}
+#unread{position:absolute;right:-4px;top:-6px;min-width:21px;padding:2px 5px;border-radius:16px;background:#ffce78;color:#372414;font-size:12px}
+@media(max-width:600px){
+  .company:has(#chatOpen:not([hidden])) button{padding-inline:10px;gap:4px;font-size:13px}
+  .company:has(#chatOpen:not([hidden])) #hello span{display:none}
+}
+#chatPanel{margin:auto auto max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));padding:9px 13px 13px;background:linear-gradient(150deg,#21384df7,#172338fa);border-radius:22px}
+#chatTitle{font-size:17px}
+#chatPanel .bar{margin-bottom:4px}
+#chatPanel label{font-size:12px;gap:5px;min-height:44px;cursor:pointer;margin-left:auto;margin-right:6px}
+#chatEnabled{width:18px;height:18px}
+#chatClose{background:#ffffff10}
+#chatLog,#phrases{height:clamp(88px,31dvh,234px);overflow:auto;overscroll-behavior:contain;background:#09172d66;border-radius:15px;padding:9px;scrollbar-width:thin}
+#chatLog:empty{display:grid;place-items:center;font-size:14px;color:#c9d8e6;text-align:center;white-space:pre-line}
+#chatLog:empty::before{content:'먼저 인사를 건네 보세요!\A 빠른 말로도 보낼 수 있어요.'}
+#chatPanel:has(#chatEnabled:not(:checked)) #chatLog{display:none}
+#chatLog>div{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+#chatLog>div+div{margin-top:9px}
+#chatLog strong{color:var(--coat);font-size:12px;width:100%}
+#chatLog .mine{justify-content:end;text-align:right}
+#chatLog>div>div{background:#344c63;padding:7px 10px;max-width:calc(100% - 52px);border-radius:3px 15px 15px;overflow-wrap:anywhere;font-size:14px;text-align:left}
+#chatLog .mine>div{background:#adeddc;color:#163134;border-radius:15px 3px 15px 15px}
+#chatLog button{font-size:12px;color:#bccbd8}
+#chatForm{display:flex;align-items:center;gap:6px}
+#chatForm button,#phrases button{font-size:13px;padding:0 9px;border-radius:14px}
+#quickChat,#phrases button{background:#ffffff14;color:#ffe3aa}
+#quickChat[aria-expanded=true],#phrases button:hover{background:#386467;color:#fff}
+#chatText{min-width:0;flex:1;height:44px;user-select:text;background:#111c2c;color:#fff;border:1px solid #a9c9ea55;border-radius:13px;font:inherit;padding:0 10px}
+#chatText::placeholder{color:#b0bfd0;font-size:14px}
+#chatStatus{color:#cedfea;min-height:28px;font-size:12px;display:flex;align-items:center;justify-content:center;word-break:keep-all;text-align:center}
+#chatStatus.error{color:#ffb699}
+#phrases{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#phrases button{padding:0 2px}
+@media(max-height:370px){
+  #chatPanel{padding-block:4px}
+  #chatLog,#phrases{height:clamp(50px,100dvh - 165px,164px)}
+  #chatPanel .bar{margin:0}
+}
 #notice,#together{word-break:keep-all}
 #together small{font-size:12px;color:#ffdbac}
 #friendsMap{pointer-events:none}

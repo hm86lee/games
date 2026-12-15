@@ -240,7 +240,7 @@ async function fixture(t){
   t.after(()=>{delete globalThis.WebSocketRequestResponsePair;});
   const sockets=new Set();
   const room=()=>new LakeRoom({getWebSockets:()=>[...sockets],acceptWebSocket:s=>sockets.add(s),setWebSocketAutoResponse(){}});
-  function join(x=0,z=3200,nick,games=false){
+  function join(x=0,z=3200,nick,games=false,chat){
     const s={
       readyState:1,log:[],
       serializeAttachment(data){this.data=structuredClone(data);},
@@ -250,11 +250,83 @@ async function fixture(t){
       close(){this.readyState=3;room().depart(this);sockets.delete(this);}
     };
     if(!room().enter(s))return null;
-    s.sid=s.data.sid;s.input('join',0,...(games?[nick,1]:nick===undefined?[]:[nick]));s.input(x,z,314,0);
+    const flags=chat===undefined?[]:[+chat];
+    s.sid=s.data.sid;s.input('join',0,...(games?[nick,1,...flags]:nick===undefined?[]:[nick]));s.input(x,z,314,0);
     return s;
   }
   return {join,pass:n=>now+=n};
 }
+
+test('chat rules validate all phrases, Korean, emoji, contact details, links and abusive text',async()=>{
+  const {phrases,checkChat}=await import('../site/games/gwanggyo-lake/chat-rules.mjs');
+  assert.equal(phrases.length,16);
+  phrases.forEach((text,i)=>assert.equal(checkChat(i).text,text));
+  assert.equal(checkChat('   같이   놀자! '.normalize('NFD')).text,'같이 놀자!');
+  assert.equal(checkChat('🌙'.repeat(40)).text,'🌙'.repeat(40));
+  assert.equal(checkChat('학교 앞에 2명 있어!').text,'학교 앞에 2명 있어!');
+  for(const bad of ['  ',null,{},[],true,-1,16,0.5,'가'.repeat(41),'010 1234 5678','０１０','공일공일이삼사',
+    '친구@호수','k a k a o','https://example.org','abc . com','호수.kr','연 락 처','카.톡','시 발','ㅅㅂ','F.U.C.K',
+    '<img>','안\n녕','a\u200db','이름\u202e'])assert.ok(checkChat(bad).error,JSON.stringify(bad));
+});
+
+test('chat is ephemeral, throttled separately from walking and attributed by the room',async t=>{
+  const {join,pass}=await fixture(t);
+  const a=join(0,3200,'노을',true,true),b=join(100,3200,'노을',true,true);
+  const old=join(200,3200,'옛날',true),off=join(300,3200,'무음',true,false);
+  assert.equal(a.log[0].chat,1);
+  const chats=m=>m.log.filter(e=>e.type==='chat');
+  a.input('chat','우리  같이 가자!',0);
+  assert.deepEqual(chats(b),[{type:'chat',space:0,text:'우리 같이 가자!',sid:a.sid,now:Date.now()}]);
+  assert.deepEqual(chats(a),chats(b));
+  assert.ok(!JSON.stringify(a.data).includes('같이'));
+  a.input('chat',1,0);assert.equal(a.log.at(-1).error,'wait');
+  a.input(1,3200,314,1);assert.equal(b.log.at(-1).type,'pose');
+  pass(2000);
+  a.input('chat','우리같이가자',0);assert.equal(a.log.at(-1).error,'repeat');
+  a.input('chat','보트',0,b.sid);assert.equal(a.log.at(-1).error,'unavailable');
+  a.input('chat','a'.repeat(100),0);assert.equal(a.log.at(-1).error,'length');
+  a.input('chat','카톡',0);assert.equal(a.log.at(-1).error,'contact');
+  a.input('chat',1,0);assert.equal(chats(b).at(-1).text,'같이 놀자!');
+  assert.equal(chats(b).length,2);
+  for(const s of [old,off]){
+    s.input('chat','안녕',0);
+    assert.equal(chats(s).length,0);
+  }
+  const late=join(400,3200,'하늘',true,true);
+  assert.equal(chats(late).length,0);
+  assert.ok(!JSON.stringify(late.log).includes('같이'));
+  off.input('listen',1);old.input('listen',1);
+  pass(10000);a.input('chat',1,0);
+  assert.equal(chats(old).length,0);assert.equal(chats(off).length,1);
+  assert.equal(chats(late).length,1);
+});
+
+test('eight walkers respect space, private poses, two-way hiding, chat off and reused numbers',async t=>{
+  const {join,pass}=await fixture(t);
+  const people=Array.from({length:8},(_,i)=>join(100*i,3200,'별'+i,true,true));
+  const [a,b,c,d,e,f,g,h]=people;
+  const count=m=>m.log.filter(e=>e.type==='chat').length;
+  const here=(s,space)=>s.input(110,520,0,0,space,0,0,0,0);
+  a.input('chat',0,0);
+  assert.deepEqual(people.map(count),Array(8).fill(1));
+  pass(2100);
+  for(const s of [a,b,c,d,e])here(s,1);
+  here(f,2);here(g,2);
+  c.input(0,0,0,3,1,0,0,0,0);
+  d.input('hide',1,a.sid);e.input('listen',0);
+  c.input('chat',0,1);a.input('chat',1,0);d.input('chat',2,1);
+  assert.equal(count(a),1);
+  a.input('chat',1,1);f.input('chat',1,2);
+  assert.deepEqual(people.map(count),[2,3,1,2,1,2,2,1]);
+  pass(2100);
+  const number=a.data.id;
+  b.input('hide',1,a.sid);a.close();
+  const next=join(0,3200,'별0',true,true);
+  assert.equal(next.data.id,number);assert.notEqual(next.sid,a.sid);
+  here(next,1);next.input('chat',1,1);
+  assert.equal(b.log.at(-1).sid,next.sid);
+  assert.equal(count(c),1);assert.equal(count(h),1);
+});
 
 test('observers see validated furniture and boat motion without receiving private activity data',async t=>{
   const {join,pass}=await fixture(t);

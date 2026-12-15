@@ -32,7 +32,15 @@ async function visitSpaces(a,b){
   await go(1);
   await b.tap('#watch');await shot(b,'magpie');await b.tap('#watch');
   await a.keyboard.press('v');await count(b,1);await expect(b.locator(peer)).toHaveCount(0);
+  await a.keyboard.press('t');await a.fill('#chatText','여기는 운동장!');
+  await a.keyboard.press('Enter');await expect(a.locator('#chatLog')).toContainText('여기는 운동장!');
+  await a.keyboard.press('Escape');
+  expect(b.events.some(e=>e.type==='chat'&&e.text==='여기는 운동장!')).toBe(false);
   await b.tap('#toYard');await count(a,2);await match();
+  await b.tap('#chatOpen');await expect(b.locator('#chatLog')).toBeEmpty();
+  await b.fill('#chatText','같이 달리자!');await b.tap('#chatSend');
+  await expect(a.locator('#chatLog')).toContainText('같이 달리자!');
+  await b.tap('#chatClose');
   await shot(a,'yard');await shot(b,'track');
   await b.tap('#yardView');await shot(b,'wide');
   await b.touchscreen.tap(185,270);
@@ -40,10 +48,14 @@ async function visitSpaces(a,b){
   await a.keyboard.press('h');await expect.poll(()=>b.events.some(e=>e.type==='wave')).toBe(true);
   await b.tap('#fromYard');await count(a,1);
   await a.keyboard.press('Escape');await count(b,2);
+  for(const page of both)await expect(page.locator('#chatLog')).toBeEmpty();
   await expect(b.locator('#action')).toHaveText('나뭇잎 연주');
   await go(3);
   await a.keyboard.press('v');await count(b,1);
   await b.tap('#visit');await count(a,2);await match();
+  await a.keyboard.press('t');await a.fill('#chatText','우리 집에 온 걸 환영해!');
+  await a.keyboard.press('Enter');await expect(b.locator('#chatLog')).toContainText('환영해!');
+  await a.keyboard.press('Escape');
   await shot(b,'home');await b.tap('#zoom');await shot(b,'foyer');
   await a.keyboard.press('f');await a.locator('#expressions button').nth(4).click();
   await expect(b.locator('#reply')).toBeVisible({timeout:12000});
@@ -55,7 +67,10 @@ async function visitSpaces(a,b){
   }
   await activity('공용 욕실','볼일 보기');
   await expect(a.locator(peer)).toHaveCount(0);
+  await expect(b.locator('#chatOpen')).toBeHidden();
+  await expect(b.locator('#chatLog')).toBeEmpty();
   await b.tap('#playEnd');await match();
+  await expect(b.locator('#chatOpen')).toBeVisible();
   await activity('드레스룸','옷 갈아입기');
   await b.tap('#playNext');await style(a,peer,'1.2.2.5');
   await b.tap('#playEnd');await match(2);

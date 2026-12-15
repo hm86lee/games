@@ -17,7 +17,7 @@ export function pack(view){
 export function together(view,refresh,notice,event){
   const peers=new Map();
   let socket,room=0,self=0,phase='entry',retry,timer,ping,away,attempt=0;
-  let serverSpace=0,activities=false;
+  let serverSpace=0,activities=false,chat=false;
   const muted=new Set();
   let sid,joined,offset=0,chosen='';
   const now=()=>performance.now()+offset;
@@ -25,6 +25,7 @@ export function together(view,refresh,notice,event){
     if(!sid||socket?.readyState!==1)return false;
     if(cmd[0]==='hide'){
       if(cmd[1])muted.add(cmd[2]);else muted.delete(cmd[2]);
+      if(cmd[1])event({type:'hidden',sid:cmd[2]});
     }
     socket.send(JSON.stringify(cmd));
     return true;
@@ -41,7 +42,7 @@ export function together(view,refresh,notice,event){
     suspendChecks();clearTimeout(retry);clearTimeout(away);
     const old=socket;
     socket=null;self=0;sid=null;lastWave=0;event({type:'clear'});peers.clear();previous='';
-    serverSpace=0;muted.clear();old?.close();
+    serverSpace=0;chat=false;muted.clear();old?.close();
   }
   function stop(reason='entry'){
     room=0;attempt=0;chosen='';view.nick='';
@@ -93,6 +94,7 @@ export function together(view,refresh,notice,event){
     const peer=peers.get(id)?.sid===sid&&peers.has(id)?peers.get(id):{id,sid,social,nick:nickname(nick),waveUntil:0};
     if(validStyle(style))peer.style=style;
     peer.private=p[3]===3;
+    if(peer.private)peer.speech=null;
     peer.activity=peer.private?null:activity;
     peer.hidden=muted.has(sid);
     Object.assign(peer,{x:p[0]/100,z:p[1]/100,face:p[2]/100,walking:p[3]===1,seated:p[3]===2});
@@ -128,6 +130,7 @@ export function together(view,refresh,notice,event){
       if(msg?.type==='ask')send('answer',0,msg.ask.key);
       return;
     }
+    if(msg?.type==='chat'&&(!chat||msg.space!==serverSpace))return;
     if(!validId(msg?.id)){
       if(self&&msg?.type)event(msg);
       return;
@@ -137,11 +140,13 @@ export function together(view,refresh,notice,event){
       clearTimeout(timer);attempt=0;self=id;
       sid=msg.sid;
       activities=msg.activities===1;
+      chat=msg.chat===1;
       view.nick=chosen;
       joined=performance.now();
       if(sid){
         offset=msg.now-joined;
-        send('join',Number(!!view.quiet),chosen,1);
+        const flags=chat?[Number(!view.chatOff)]:[];
+        send('join',Number(!!view.quiet),chosen,1,...flags);
       }
       if(!space(view))msg.peers.forEach(pose);
       distinguish();
@@ -233,5 +238,6 @@ export function together(view,refresh,notice,event){
     away=setTimeout(pause,awayLimit);
   });
   return {join,stop,wave,publish,pause,resume,peers,now,send,changeSpace,
+    get chatReady(){return !!sid&&chat&&phase==='live'&&serverSpace===space(view);},
     wallTime:()=>self&&sid?now():Date.now(),get sid(){return sid;},get self(){return self;}};
 }

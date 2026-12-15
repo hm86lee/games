@@ -5,7 +5,7 @@ test.use({launchOptions:{args:['--enable-unsafe-swiftshader']}});
 // Only replace the transport. Both browsers run the release bundle and the real
 // LakeRoom handles each frame with fresh, structured-cloned attachments.
 const {customize,visitSpaces}=require('../lake-spaces.cjs');
-const {observeActivities,observePair}=require('../lake-activities.cjs');
+const {observeActivities,observePair,trackPose}=require('../lake-activities.cjs');
 async function lake(browser,baseURL,styled=false){
   const {LakeRoom}=await import('../../workers/lake/worker.mjs');
   globalThis.WebSocketRequestResponsePair=class {};
@@ -20,7 +20,11 @@ async function lake(browser,baseURL,styled=false){
     await page.routeWebSocket('wss://lake.tiny-playground-kr.workers.dev/v1/*',route=>{
       const socket={readyState:1,serializeAttachment(s){this.s=structuredClone(s);},deserializeAttachment(){return structuredClone(this.s);},
         send(data){events.push(JSON.parse(data));route.send(data);},close(code){route.close({code});}};
-      route.onMessage(data=>data==='ping'?route.send('pong'):room.webSocketMessage(socket,data));
+      route.onMessage(data=>{
+        trackPose(page,data);
+        if(data==='ping')route.send('pong');
+        else room.webSocketMessage(socket,data);
+      });
       // A closing page can destroy the intercepted transport before onClose.
       // Mirror the server's close callback exactly once in either case.
       function disconnect(){
@@ -62,6 +66,78 @@ test.afterEach(async({browser})=>{
   for(const context of browser.contexts())await context.close();
   delete globalThis.WebSocketRequestResponsePair;
 });
+test('chat connects a keyboard and a 320px touch screen, respects IME, hiding and re-entry',async({browser,baseURL})=>{
+  test.setTimeout(180000);
+  const {a,b,errors}=await lake(browser,baseURL);
+  await a.keyboard.press('t');
+  const input=a.locator('#chatText');
+  await expect(input).toBeFocused();
+  await a.keyboard.type('wasdfhmp');
+  await expect(input).toHaveValue('wasdfhmp');
+  await expect(a.locator('#social')).toBeHidden();
+  await expect(a.locator('#panel')).toBeHidden();
+  await input.fill('카톡 알려 줘');
+  await a.keyboard.press('Enter');
+  await expect(a.locator('#chatStatus')).toContainText('연락처');
+  await input.fill('같이 보트 탈래?');
+  await input.dispatchEvent('compositionstart');
+  await a.keyboard.press('Enter');
+  await input.dispatchEvent('compositionend');
+  expect(a.events.some(m=>m.type==='chat')).toBe(false);
+  await a.keyboard.press('Enter');
+  await expect(b.locator('#unread')).toHaveText('1');
+  await expect(b.locator('#nametags b:visible')).toHaveText('같이 보트 탈래?');
+  await shot(b,'chat-speech');
+  await b.tap('#chatOpen');
+  await expect(b.locator('#unread')).toBeHidden();
+  await expect(b.locator('#chatLog')).toContainText('Mango7');
+  await b.tap('#quickChat');
+  await expect(b.locator('#phrases button')).toHaveCount(16);
+  await shot(b,'chat-phrases');
+  await b.getByRole('button',{name:'좋아!',exact:true}).tap();
+  await expect(a.locator('#chatLog .theirs')).toContainText('좋아!');
+  await expect(b.locator('#chatLog .mine')).toContainText('좋아!');
+  await shot(b,'chat-touch');
+  await shot(a,'chat-keyboard');
+  await a.keyboard.press('Escape');
+  await expect(a.locator('#world')).toBeFocused();
+  await expect(a.locator('#action')).toHaveText('앉아 쉬기');
+  await expect(b.locator('#nametags b:visible')).toHaveCount(0,{timeout:10000});
+  await b.setViewportSize({width:568,height:320});
+  await b.fill('#chatText','운동장도 가자!');
+  await b.tap('#chatSend');
+  await expect(a.locator('#unread')).toHaveText('1');
+  await b.setViewportSize({width:320,height:568});
+  await b.locator('#chatLog .theirs button').tap();
+  await expect(b.locator('#chatLog .theirs')).toHaveCount(0);
+  await a.keyboard.press('t');
+  await input.fill('기다릴게');
+  await a.keyboard.press('Enter');
+  await expect(a.locator('#chatLog')).toContainText('기다릴게');
+  expect(b.events.filter(m=>m.type==='chat'&&m.text==='기다릴게')).toHaveLength(0);
+  await b.tap('#chatEnabled');
+  await expect(b.locator('#chatForm')).toBeHidden();
+  await expect(b.locator('#chatLog')).toBeEmpty();
+  await a.context().setOffline(true);
+  await expect(a.locator('#welcome')).toBeVisible();
+  await expect(a.locator('#chatPanel')).toBeHidden();
+  await expect(a.locator('#chatLog')).toBeEmpty();
+  await a.context().setOffline(false);
+  await expect(a.locator('#presence')).toContainText('2명',{timeout:20000});
+  await a.keyboard.press('t');
+  await input.fill('새 산책');
+  await a.keyboard.press('Enter');
+  await expect(a.locator('#chatLog')).toContainText('새 산책');
+  await expect(a.locator('#chatLog>div')).toHaveCount(1);
+  expect(b.events.some(m=>m.type==='chat'&&m.text==='새 산책')).toBe(false);
+  await b.tap('#chatEnabled');
+  await b.tap('#chatClose');
+  await a.keyboard.press('Escape');
+  await a.keyboard.press('Enter');
+  await expect(a.locator('#action')).toHaveText('일어나기');
+  expect(errors).toEqual([]);
+});
+
 test('shared house and schoolyard keep both styles, movement, greetings and room isolation',async({browser,baseURL})=>{
   test.setTimeout(process.env.CI?460000:240000);
   const {a,b,errors}=await lake(browser,baseURL,true);

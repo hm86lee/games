@@ -318,5 +318,45 @@
     "scope": ["site/games/gwanggyo-lake/", "workers/lake/", "scripts/", "docs/gwanggyo-social.md", ".github/workflows/verify.yml", "docs/ai-harness.md"],
     "acceptance": ["관찰자 화면에서 혼자 또는 둘이 탄 배의 이동·조향·하선과 공원 놀이 확인", "침대와 가구 위치에 맞는 친구의 동작, 종료·늦은 입장·재접속·퇴장 확인", "화장실과 숨은 정답, 개인 저장 보호 및 이전 통신 호환", "320px 터치와 키보드, Worker 및 Pages 배포 후 공개 검증"],
     "evidence": "docs/gwanggyo-social.md#친구의-활동-보기"
+  },
+  {
+    "id": "GL-119",
+    "title": "광교호수공원 · 빠른 말과 말풍선",
+    "state": "done",
+    "kind": "code",
+    "dependsOn": ["GL-118"],
+    "scope": ["site/games/gwanggyo-lake/", "workers/lake/", "scripts/", "docs/gwanggyo-lake.md", "docs/gwanggyo-social.md", "docs/gwanggyo-lake-expansion.md"],
+    "acceptance": ["같은 방과 공간에 있는 친구에게 빠른 말 16개 전달", "말풍선을 이름표와 함께 4초간 표시하고 기념사진에서는 제외"],
+    "evidence": "docs/gwanggyo-social.md#산책방-채팅"
+  },
+  {
+    "id": "GL-120",
+    "title": "광교호수공원 · 산책방 실시간 채팅",
+    "state": "done",
+    "kind": "code",
+    "dependsOn": ["GL-119"],
+    "scope": ["site/games/gwanggyo-lake/", "workers/lake/", "scripts/", "docs/gwanggyo-lake.md", "docs/gwanggyo-social.md", "docs/gwanggyo-lake-expansion.md"],
+    "acceptance": ["40자 이내의 자유 입력과 최근 30개 대화, 읽지 않은 수 표시", "T·Enter·Esc와 한글 조합 중 이동, 행동 및 잘못된 전송 방지"],
+    "evidence": "docs/gwanggyo-social.md#산책방-채팅"
+  },
+  {
+    "id": "GL-121",
+    "title": "광교호수공원 · 채팅 보호와 공간 분리",
+    "state": "done",
+    "kind": "code",
+    "dependsOn": ["GL-120"],
+    "scope": ["site/games/gwanggyo-lake/", "workers/lake/", "scripts/", "docs/gwanggyo-lake.md", "docs/gwanggyo-social.md", "docs/gwanggyo-lake-expansion.md"],
+    "acceptance": ["연락처·링크·욕설 패턴과 연속·반복 전송을 서버에서 검사", "8명 접속, 숨김과 채팅 끄기, 비공개 활동과 구버전 분리", "공간 이동과 재접속 때 대화 삭제, 접속 번호 재사용 확인"],
+    "evidence": "docs/gwanggyo-social.md#산책방-채팅"
+  },
+  {
+    "id": "GL-122",
+    "title": "광교호수공원 · 채팅 검증과 배포 준비",
+    "state": "done",
+    "kind": "code",
+    "dependsOn": ["GL-121"],
+    "scope": ["site/games/gwanggyo-lake/", "workers/lake/", "scripts/", "docs/gwanggyo-lake.md", "docs/gwanggyo-social.md", "docs/gwanggyo-lake-expansion.md"],
+    "acceptance": ["320×568 터치와 키보드 두 화면에서 채팅과 재접속 확인", "전체 검증, 배포용 Worker 검사 및 Pages 공개 검사용 시나리오 준비"],
+    "evidence": "docs/gwanggyo-social.md#산책방-채팅"
   }
 ]
