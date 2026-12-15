@@ -5,6 +5,7 @@ import {checkChat,chatInterval,repeatInterval} from '../../site/games/gwanggyo-l
 import {HIDE,SOAP,BOAT,initial,change,siteFor} from '../../site/games/gwanggyo-lake/outings.mjs';
 import {readActivity,spectatorGame} from '../../site/games/gwanggyo-lake/activity.mjs';
 import {nearby} from '../../site/games/gwanggyo-lake/walk.mjs';
+import {duel,match,compete,forPlayer} from '../../site/games/gwanggyo-lake/court-rules.mjs';
 
 import {validStyle,HOME,YARD,fieldWidth,fieldDepth} from '../../site/games/gwanggyo-lake/profile.mjs';
 import {slabs} from '../../site/games/gwanggyo-lake/plan.mjs';
@@ -69,13 +70,13 @@ function chat(room,me,cmd,now){
 }
 const roster=(room,me)=>room.filter(({s})=>s!==me&&s.p&&area(s)===area(me)).map(({s})=>snapshot(s,true));
 const walkingPairs=room=>room.filter(({s})=>s.pair&&s.pair.ids[0]===s.sid&&!s.pair.game).map(m=>m.s.pair);
-function snapshot({id,p,sid,social,nick,style,activity,pair},introduce=false){
+function snapshot({id,p,sid,social,nick,style,activity,pair,sports,space},introduce=false){
   if(pair?.game)activity=spectatorGame(pair.game,pair.ids[0]===sid?-1:1);
-  return {id,p,...(style?{style}:{}),...(sid?{sid,social}:{}),...(introduce&&nick?{nick}:{}),...(activity?{activity}:{})};
+  return {id,p,...(sports&&space===YARD?{sports:1}:{}),...(style?{style}:{}),...(sid?{sid,social}:{}),...(introduce&&nick?{nick}:{}),...(activity?{activity}:{})};
 }
 function showGame(room,pair){
   for(const {s} of both(room,pair.ids)){
-    broadcast(room,{type:'pose',...snapshot(s)},other=>!area(other)&&other.social&&!pair.ids.includes(other.sid));
+    broadcast(room,{type:'pose',...snapshot(s)},other=>area(other)===area(s)&&other.social&&!pair.ids.includes(other.sid));
   }
 }
 
@@ -96,7 +97,9 @@ function both(room,ids){
 }
 function save(m){m.ws.serializeAttachment(m.s);}
 function validPair(room,a,b,kind){
-  if(!a?.social||!b?.social||area(a)||area(b)||!allowed(a,b)||b.quiet||a.p?.[3]!==0||b.p?.[3]!==0||distance(a,b)>5)return false;
+  if(!a?.social||!b?.social||!allowed(a,b)||b.quiet||a.p?.[3]!==0||b.p?.[3]!==0)return false;
+  if(duel(kind))return [a,b].every(s=>area(s)===YARD&&s.sports&&!s.activity);
+  if(area(a)||area(b)||distance(a,b)>5)return false;
   if(a.activity?.kind>=HIDE||b.activity?.kind>=HIDE)return false;
   if(kind>=HIDE)return [a,b].every(s=>s.games&&nearby({x:s.p[0],z:s.p[1]})===siteFor(kind));
   // The strip in front of the bench has no radial exit.
@@ -118,11 +121,12 @@ function retract(room,ask,reason){
   }
 }
 function start(room,pair){
-  if(pair.kind>=HIDE)pair.game=initial(pair.kind,pair.at);
+  if(duel(pair.kind))pair.game=match(pair.kind,pair.at);
+  else if(pair.kind>=HIDE)pair.game=initial(pair.kind,pair.at);
   for(const m of both(room,pair.ids)){
     delete m.s.ask;delete m.s.activity;m.s.pair=pair;save(m);
   }
-  broadcast(room,{type:'pair',pair},s=>!area(s)&&s.social&&(!pair.game||pair.ids.includes(s.sid)));
+  broadcast(room,{type:'pair',pair},s=>s.social&&(pair.game?pair.ids.includes(s.sid):!area(s)));
   if(pair.game)showGame(room,pair);
 }
 function finish(room,pair,now){
@@ -131,9 +135,9 @@ function finish(room,pair,now){
     if(m.s.ask)retract(room,m.s.ask,'cancel');
     delete m.s.pair;
     m.s.p[3]=0;save(m);
-    broadcast(room,{type:'pose',...snapshot(m.s)},s=>!area(s)&&(!s.social||pair.game&&!pair.ids.includes(s.sid)));
+    broadcast(room,{type:'pose',...snapshot(m.s)},s=>area(s)===area(m.s)&&(!s.social||pair.game&&!pair.ids.includes(s.sid)));
   }
-  broadcast(room,{type:'end',key:pair.key,now},s=>!area(s)&&s.social&&(!pair.game||pair.ids.includes(s.sid)));
+  broadcast(room,{type:'end',key:pair.key,now},s=>s.social&&(pair.game?pair.ids.includes(s.sid):!area(s)));
 }
 // Absolute deadlines survive hibernation. Settle them before accepting any
 // input. Clients also release the UI locally at the same server time.
@@ -161,7 +165,7 @@ export class LakeRoom {
     settle(room,now);
     this.ctx.acceptWebSocket(socket);
     socket.serializeAttachment({id,sid,p:null,at:now,tokens:20,wave:0,hidden:[]});
-    socket.send(JSON.stringify({type:'hello',id,sid,now,activities:1,chat:1,peers:roster(room,{})}));
+    socket.send(JSON.stringify({type:'hello',id,sid,now,activities:1,chat:1,sports:1,peers:roster(room,{})}));
     return true;
   }
   fetch(){
@@ -177,6 +181,7 @@ export class LakeRoom {
     if(op==='join'&&!a.social&&!a.p&&a.sid&&index(value,2)){
       a.social=true;a.quiet=!!value;
       a.games=cmd[3]===1;
+      a.sports=cmd[5]===1;
       if(index(cmd[4],2))a.chat=!!cmd[4];
       // Older clients only supply the quiet flag. Invalid labels fall back to coat colour.
       a.nick=nickname(cmd[2]);
@@ -193,20 +198,22 @@ export class LakeRoom {
     }
     const b=target&&room.find(m=>m.s.sid===target&&m!==me&&area(m.s)===area(a)&&m.s.p&&m.ws.readyState===1)?.s;
     const fail=()=>send(me,{type:'unavailable'});
-    if(area(a)&&!['feel','hide','quiet'].includes(op))return fail();
+    const onField=area(a)===YARD&&a.sports;
+    if(area(a)&&!['feel','hide','quiet'].includes(op)&&!(onField&&['ask','answer','play','end'].includes(op)))return fail();
     if(op==='play'){
       const pair=a.pair;
       if(!pair?.game||pair.key!==target||cmd[3]!==(pair.rev??0))return;
       const side=pair.ids.indexOf(a.sid);
-      const game=change(pair.game,side,value,now);
+      const sport=duel(pair.kind);
+      const game=sport?compete(pair.game,side,value,now):change(pair.game,side,value,now);
       if(!game)return;
       const members=both(room,pair.ids);
       if(members.some(m=>m?.s.pair?.key!==target))return;
-      if(game.lead!==pair.game.lead||game.at!==pair.game.at)pair.rev=(pair.rev||0)+1;
+      if(sport?game.turn!==pair.game.turn:game.lead!==pair.game.lead||game.at!==pair.game.at)pair.rev=(pair.rev||0)+1;
       pair.game=game;
-      for(const m of members){
+      for(const [i,m] of members.entries()){
         m.s.pair=pair;save(m);
-        send(m,{type:'play',key:pair.key,game,rev:pair.rev||0});
+        send(m,{type:'play',key:pair.key,game:sport?forPlayer(game,i):game,rev:pair.rev||0});
       }
       if(game.kind===SOAP||game.kind===BOAT)showGame(room,pair);
     }else if(op==='wind'&&index(value,7)&&value>0){
@@ -225,7 +232,7 @@ export class LakeRoom {
       if(now-(a.note||0)<165||Math.abs(Math.atan2(a.p[0],a.p[1])+2.16)>.156)return;
       a.note=now;
       broadcast(room,{type:'note',sid:a.sid,value},s=>!area(s)&&s!==a&&s.social&&s.p&&distance(a,s)<=12&&allowed(a,s));
-    }else if(op==='ask'&&index(value,actions.length)){
+    }else if(op==='ask'&&(index(value,actions.length)||duel(value))){
       if(a.ask||a.pair||b?.ask||b?.pair||now<(a.next||0)||!validPair(room,a,b,value))return fail();
       a.next=now+4000;
       offer(room,{key:key(),kind:value,ids:[a.sid,b.sid],until:now+15000});

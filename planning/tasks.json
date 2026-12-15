@@ -358,5 +358,15 @@
     "scope": ["site/games/gwanggyo-lake/", "workers/lake/", "scripts/", "docs/gwanggyo-lake.md", "docs/gwanggyo-social.md", "docs/gwanggyo-lake-expansion.md"],
     "acceptance": ["320×568 터치와 키보드 두 화면에서 채팅과 재접속 확인", "전체 검증, 배포용 Worker 검사 및 Pages 공개 검사용 시나리오 준비"],
     "evidence": "docs/gwanggyo-social.md#산책방-채팅"
+  },
+  {
+    "id": "GL-123",
+    "title": "광교호수공원 · 호수초등학교 운동장 미니게임 네 가지",
+    "state": "done",
+    "kind": "code",
+    "dependsOn": ["GL-122"],
+    "scope": ["site/games/gwanggyo-lake/", "workers/lake/", "scripts/", "docs/gwanggyo-lake.md", "docs/gwanggyo-social.md"],
+    "acceptance": ["같은 운동장의 두 사람과 한 기기에서 에어하키 득점, 오목 승패, 여섯 곳 중 비공개로 고르는 다섯 번씩의 승부차기", "혼자 하는 농구의 가운데 게이지 득점과 2단계 골대 이동", "320px 터치와 키보드로 초대, 경기 진행, 종료와 운동장 복귀 확인"],
+    "evidence": "docs/gwanggyo-lake.md#운동장-미니게임"
   }
 ]

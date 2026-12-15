@@ -240,7 +240,7 @@ async function fixture(t){
   t.after(()=>{delete globalThis.WebSocketRequestResponsePair;});
   const sockets=new Set();
   const room=()=>new LakeRoom({getWebSockets:()=>[...sockets],acceptWebSocket:s=>sockets.add(s),setWebSocketAutoResponse(){}});
-  function join(x=0,z=3200,nick,games=false,chat){
+  function join(x=0,z=3200,nick,games=false,chat,sports=false){
     const s={
       readyState:1,log:[],
       serializeAttachment(data){this.data=structuredClone(data);},
@@ -251,11 +251,122 @@ async function fixture(t){
     };
     if(!room().enter(s))return null;
     const flags=chat===undefined?[]:[+chat];
+    if(sports)flags.push(1);
     s.sid=s.data.sid;s.input('join',0,...(games?[nick,1,...flags]:nick===undefined?[]:[nick]));s.input(x,z,314,0);
     return s;
   }
   return {join,pass:n=>now+=n};
 }
+
+const sports=import('../site/games/gwanggyo-lake/court-rules.mjs');
+test('five in a row checks four axes, turn ownership, edges, occupied points and rematches',async()=>{
+  const {GOMOKU,match,compete,player,size}=await sports;
+  for(const step of [1,size,size+1,size-1]){
+    let s=match(GOMOKU,0);
+    for(const bad of [-1,225,null,5.5,'70'])assert.equal(compete(s,0,bad),undefined);
+    for(let i=0;i<5;i++){
+      const cell=5*size+6+step*i;
+      assert.equal(compete(s,1,cell),undefined);
+      s=compete(s,0,cell);
+      assert.equal(compete(s,1,cell),undefined);
+      if(i<4)s=compete(s,1,i);
+    }
+    assert.equal(s.winner,0);assert.equal(s.line.length,5);
+    assert.equal(compete(s,1,5),undefined);
+    const next=compete(compete(s,1,'again'),0,'again',400);
+    assert.equal(player(next),1);assert.equal(next.turn,0);
+  }
+  let s=match(GOMOKU,0);
+  for(const i of [12,44,13,52,14,63,15,70,16])s=compete(s,player(s),i);
+  assert.equal(s.winner,null);
+});
+
+test('hoops score only in the central band and lead the moving rim at stage two',async()=>{
+  const {level,hoopAt,gaugeAt,shoot,flight}=await sports;
+  assert.deepEqual([0,1,2,3,4].map(level),[1,1,1,2,2]);
+  assert.equal(hoopAt(0,1),hoopAt(800,1));
+  assert.notEqual(hoopAt(0,2),hoopAt(800,2));
+  for(const [stage,ms] of [[1,575],[2,460]]){
+    assert.equal(gaugeAt(ms,stage),0);
+    assert.equal(shoot(ms,stage).made,true);
+    assert.equal(shoot(ms,stage).x,hoopAt(ms+flight,stage));
+    assert.equal(shoot(ms*3,stage).made,true);
+    assert.equal(shoot(ms*2,stage).made,false);
+    assert.equal(shoot(0,stage).made,false);
+  }
+});
+
+test('hockey has fixed steps, paddle and rail rebounds, goal resets and a five-point finish',async()=>{
+  const {match,HOCKEY,compete,advance,movePad}=await sports;
+  const a=match(HOCKEY,0),b=match(HOCKEY,0);
+  for(let t=8;t<=2000;t+=8)advance(a,t);
+  for(let t=400;t<=2000;t+=400)advance(b,t);
+  assert.deepEqual(a,b);assert.ok(a.hits>0);
+  for(const bad of [[301,0],[15,-4],[3.4,3],[42],3,null])assert.equal(compete(a,0,bad,2000),undefined);
+  movePad(a,0,[120,0]);movePad(a,1,[120,420]);
+  assert.ok(a.pads[0].ty>210&&a.pads[1].ty<210);
+  Object.assign(a.ball,{x:24,y:13,vx:0,vy:-220});
+  advance(a,2008);assert.ok(a.ball.vy>0);assert.equal(a.turn,0);
+  for(let goal=0;goal<5;goal++){
+    a.time=a.serve+100;
+    Object.assign(a.ball,{x:151,y:13,vx:0,vy:-220});
+    advance(a,a.time+8);
+    assert.deepEqual(a.score,[goal+1,0]);
+    if(goal<4){assert.equal(a.ball.y,210);assert.equal(a.winner,null);}
+  }
+  assert.equal(a.winner,0);assert.equal(compete(a,1,[0,0],a.time+32),undefined);
+});
+
+test('yard invitations isolate spaces and versions, conceal picks and settle exactly ten kicks',async t=>{
+  const {join,pass}=await fixture(t);
+  const {SOCCER,BASKET,HOCKEY}=await sports;
+  const enter=(name,supported=true)=>join(0,3200,name,true,false,supported);
+  const a=enter('햇살'),b=enter('바다'),c=enter('구름'),old=enter('이전',false);
+  const yard=[0,0,0,0,2,0,0,0,0];
+  a.input('ask',SOCCER,b.sid);assert.equal(a.log.at(-1).type,'unavailable');
+  for(const p of [a,c,old])p.input(...yard);
+  for(const p of [b,old]){
+    a.input('ask',SOCCER,p.sid);assert.equal(a.log.at(-1).type,'unavailable');
+  }
+  b.input(900,...yard.slice(1));
+  for(const kind of [0,6,BASKET]){
+    a.input('ask',kind,b.sid);assert.equal(a.log.at(-1).type,'unavailable');
+  }
+  b.input('quiet',1);a.input('ask',SOCCER,b.sid);
+  assert.equal(a.log.at(-1).type,'unavailable');b.input('quiet',0);
+  a.input('ask',SOCCER,b.sid);
+  const key=b.data.ask.key;
+  b.input('answer',1,key);
+  assert.equal(c.log.at(-1).activity.kind,SOCCER);
+  for(let i=0;i<10;i++){
+    pass(600);
+    const [first,other]=i%2?[b,a]:[a,b];
+    const choose=(p,n,rev=i)=>p.input('play',n,key,rev);
+    choose(first,6);choose(first,1,i-1);
+    assert.deepEqual(first.data.pair.game.picks,[-1,-1]);
+    choose(first,i%6);choose(first,(i+1)%6);
+    assert.deepEqual(other.log.at(-1).game.picks,[-1,-1]);
+    assert.equal(first.log.at(-1).game.picks[i%2],i%6);
+    choose(other,i%2?i%6:(i+1)%6);
+    assert.equal(other.log.at(-1).game.history[i].kicker,i%2);
+    assert.equal(first.log.at(-1).rev,i+1);
+    assert.equal(first.data.pair.game.winner,i===9?0:null);
+  }
+  assert.deepEqual(b.log.at(-1).game.score,[5,0]);
+  assert.equal(c.log.some(m=>m.type==='play'||m.type==='pair'||m.key===key),false);
+  a.input('play',1,key,10);assert.equal(a.data.pair.game.turn,10);
+  a.input('end',key);assert.equal(b.log.at(-1).type,'end');
+  assert.equal(c.log.at(-1).activity,undefined);
+  b.input('ask',HOCKEY,a.sid);a.input('answer',1,b.data.ask.key);
+  const round=b.data.pair.key;
+  for(let n=0;n<30;n++){
+    pass(110);
+    for(const p of [a,b])p.input('play',[42,45],round,p.data.pair.rev||0);
+  }
+  assert.deepEqual(a.log.at(-1).game.score,[0,1]);
+  assert.deepEqual(a.log.at(-1).game,b.log.at(-1).game);
+  a.close();assert.equal(b.data.pair,undefined);assert.equal(b.data.space,2);
+});
 
 test('chat rules validate all phrases, Korean, emoji, contact details, links and abusive text',async()=>{
   const {phrases,checkChat}=await import('../site/games/gwanggyo-lake/chat-rules.mjs');

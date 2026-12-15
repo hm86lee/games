@@ -8,6 +8,7 @@ import {chatUI} from './chat.mjs';
 import {makeScene} from './scene.mjs';
 import {soundscape} from './sound.mjs';
 import {playUI} from './play-ui.mjs';
+import {courtUI} from './court-ui.mjs';
 import {HIDE,SOAP,BOAT,siteFor,boatPosition} from './outings.mjs';
 import {together,coats} from './together.mjs';
 import {key,readState,wind,pullGesture,angle,delta,nearby,nearHillstate,point,places,move,nextStep,clamp} from './walk.mjs';
@@ -16,6 +17,7 @@ import {homePlay,roomHint,outfits} from './home-play.mjs';
 
 const $=id=>document.getElementById(id);
 const icons={
+  ball:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM2 12h20M12 2v20M5 5q8 7 0 14M19 5q-8 7 0 14',
   chat:'M7 18H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-5 4zM7 10h.1m4.9 0h.1m4.9 0h.1',
   rest:'M2 5v15m20 0v-8q0-2-2-2h-9v6M2 16h20M8 11a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   tv:'M2 5h20v13H2zM8 21h8m-6-13 5 3-5 3z',
@@ -184,13 +186,13 @@ function updateLocation(){
   $('friends').disabled=away;
   $('friends').title=away?'같은 공간에 있는 사람':'산책방 바꾸기 (P)';
   $('houseHelp').hidden=!view.home;
-  $('yardHelp').hidden=$('yardView').hidden=$('fromYard').hidden=!view.yard;
+  $('yardHelp').hidden=$('yardView').hidden=$('fromYard').hidden=$('yardGames').hidden=!view.yard;
   $('map').hidden=!!view.yard;
   $('location').textContent=view.home?'솜이네 집':view.yard?'호수초등학교':'광교호수공원';
   $('map').ariaLabel=view.home?'방 찾아가기':'산책 지도';
   $('map').title=$('map').ariaLabel+' (M)';
   canvas.ariaLabel=view.home?'솜이네 집. 바닥을 누르거나 방향키로 걸어요. M으로 방을 골라요.':
-    view.yard?'호수초등학교 운동장. 바닥을 누르거나 방향키로 달려요. Esc로 돌아가요.':parkLabel;
+    view.yard?'호수초등학교 운동장. 방향키로 달리고 G로 미니게임을 열어요. Esc로 돌아가요.':parkLabel;
   view.changed=true;
   hud();canvas.focus();
   lastStatus='';
@@ -202,7 +204,7 @@ function yard(inside){
   $('yardView').textContent='전체 보기';
   const slot=view.party.self-1;
   view.yard=inside?{p:{x:(slot%4-.5)*1.19,z:3.5-1.3*Math.floor(slot/4)},face:0}:null;
-  notice(inside?'트랙을 눌러 달려 봐요. 친구에게 손도 흔들어 보세요!':'');
+  notice(inside?'트랙을 달리거나 미니게임을 골라 보세요!':'');
   updateLocation();
 }
 $('yardView').onclick=()=>{
@@ -333,7 +335,11 @@ function company({phase,room,self,peers}){
 }
 let windTimer,turns=0;
 view.party=together(view,company,notice,msg=>{
-  if(msg.type==='ask'&&view.game&&!view.pair){view.party.send('answer',0,msg.ask.key);return;}
+  if(msg.type==='ask'&&!view.pair){
+    if(view.game||view.court.playing){view.party.send('answer',0,msg.ask.key);return;}
+    if(view.mode==='court')view.court.leave();
+    if(view.yard){if(panel.open)close();halt();notice('');}
+  }
   chat.event(msg);
   social.event(msg);
   if(msg.type==='clear'){
@@ -358,6 +364,7 @@ view.party=together(view,company,notice,msg=>{
 const duo=partners(view,halt,notice,sound,close,()=>scene.capture(view,save,remember));
 const social=socialUI(view,halt,notice,sound,duo);
 const chat=chatUI(view,halt,social);
+view.court=courtUI(view,halt,duo,social,sound,notice);
 const saveProfile=dressUp(view,play,outfits,$,frameWelcome);
 view.outfit=()=>play.prefs.outfit;
 view.outings=playUI(view,halt,duo,sound,()=>$('photo').click());
@@ -563,7 +570,7 @@ $('photo').onclick=()=>scene.capture(view,save,blob=>{
 const arrows=['arrowright','arrowleft','arrowup','arrowdown'];
 window.addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
-  if(welcome.open||view.game||chat.open||e.isComposing||e.defaultPrevented)return;
+  if(welcome.open||view.game||view.mode==='court'||chat.open||e.isComposing||e.defaultPrevented)return;
   if(e.metaKey||e.altKey||e.ctrlKey)return;
   if(panel.open){
     if(view.mode==='lantern'&&k==='arrowright'){e.preventDefault();turn();}
@@ -579,7 +586,8 @@ window.addEventListener('keydown',e=>{
     if([...arrows,'w','a','s','d'].includes(k))social.dismiss();
   }
   if(view.yard){
-    if(k==='escape')yard(false);
+    if(k==='escape'&&!duo.stop())yard(false);
+    if(k==='g'&&!e.repeat)view.court.open();
     if([...arrows,'w','a','s','d'].includes(k)){
       e.preventDefault();view.yard.goal=null;held.add(k);notice('');
     }
@@ -718,7 +726,7 @@ function updateYard(dt){
   if(goal&&length<=step)h.goal=null;
 }
 function update(dt){
-  if(view.intro||view.game)return;
+  if(view.intro||view.game||view.mode==='court')return;
   if(view.pair){
     if(nearby(view.p)!==lastPlace)hud();
     if(view.mode==='atlas'&&view.walking)companionsOnMap();
@@ -776,7 +784,8 @@ function frame(now){
     nextMap=now+150;
     if([...view.party.peers.values()].some(p=>p.activity?.kind===BOAT))companionsOnMap();
   }
-  scene.draw(dt,view,save);view.changed=false;
+  if(view.mode==='court')view.court.tick(now,dt);
+  else{scene.draw(dt,view,save);view.changed=false;}
   requestAnimationFrame(frame);
 }
 function error(e){

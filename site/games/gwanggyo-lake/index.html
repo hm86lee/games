@@ -7,6 +7,7 @@
   <title>광교호수공원 · 노을 산책</title>
   <link rel="icon" href="../../assets/playground-192.png">
   <link rel="stylesheet" href="./park.css">
+  <link rel="stylesheet" href="./court.css">
   <script defer src="../../assets/install.js"></script>
   <script type="module" src="./game.mjs"></script>
 </head>
@@ -58,8 +59,9 @@
         <button id="playNext" class="gold" hidden></button>
         <button id="playOther" hidden></button>
         <button id="playEnd" hidden></button>
+        <button id="yardGames" class="gold" data-icon="ball" hidden title="운동장 미니게임 (G)" aria-haspopup="dialog" aria-keyshortcuts="G">미니게임</button>
         <button id="yardView" hidden>전체 보기</button>
-        <button id="fromYard" class="gold" data-icon="back" hidden>학교 앞으로</button>
+        <button id="fromYard" data-icon="back" hidden>학교 앞으로</button>
         <button id="backToLake" class="gold" data-icon="back" hidden title="수변길로 돌아가기 (Esc)">수변길로 돌아가기</button>
         <button id="zoom" hidden title="시점 바꾸기 (Z)"></button>
         <button id="lamp" class="gold" data-icon="lamp"><span>랜턴<span id="ticks"></span></span></button>
@@ -68,6 +70,31 @@
       </div>
     </footer>
   </main>
+  <dialog id="court" aria-labelledby="courtTitle">
+    <div class="bar">
+      <button id="courtBack" data-icon="back" aria-label="게임 목록" hidden></button>
+      <h2 id="courtTitle">운동장 미니게임</h2>
+      <button id="courtExit" data-icon="close" aria-label="운동장으로 돌아가기"></button>
+    </div>
+    <div id="courtMenu"></div>
+    <div id="courtPlayers" hidden>
+      <p id="courtRules"></p>
+      <h3>같은 운동장의 친구 초대</h3>
+      <div id="courtFriends"></div>
+      <button id="sameScreen" data-icon="group">한 기기에서 둘이 하기</button>
+    </div>
+    <div id="courtMatch" hidden>
+      <div id="courtScore"></div>
+      <div id="courtField">
+        <canvas id="courtCanvas" tabindex="0"></canvas>
+        <div id="goalTargets"></div>
+      </div>
+      <div id="courtControls">
+        <div id="courtHint" role="status"></div>
+        <button id="courtAction" class="gold" hidden></button>
+      </div>
+    </div>
+  </dialog>
   <dialog id="chatPanel" aria-labelledby="chatTitle">
     <div class="bar">
       <h2 id="chatTitle"></h2>
@@ -197,7 +224,7 @@
       </div>
       <div id="yardHelp" hidden>
         <h3>광교호수초등학교 운동장</h3>
-        <p>잔디나 트랙을 누르거나 방향키와 WASD로 달려요. H로 손을 흔들고 F로 친구에게 인사해요. Esc로 학교 앞에 돌아가요.</p>
+        <p>잔디나 트랙을 누르거나 방향키와 WASD로 달려요. H로 손을 흔들고 F로 친구에게 인사해요. G로 미니게임을 열고 Esc로 경기를 끝내요. 운동장에서 Esc로 학교 앞에 돌아가요.</p>
       </div>
       <div id="houseHelp" hidden>
         <h3>솜이네 집 둘러보기</h3>

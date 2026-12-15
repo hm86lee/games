@@ -66,6 +66,136 @@ test.afterEach(async({browser})=>{
   for(const context of browser.contexts())await context.close();
   delete globalThis.WebSocketRequestResponsePair;
 });
+test('schoolyard matches with two browsers, shared controls and solo basketball',async({browser,baseURL})=>{
+  test.setTimeout(240000);
+  const {a,b,errors}=await lake(browser,baseURL);
+  const both=[a,b];
+  await Promise.all(both.map(async p=>{
+    await p.click('#map');
+    await p.locator('#routes button').nth(1).click();
+    await expect(p.locator('#toYard')).toBeVisible({timeout:140000});
+    if(p===a)await p.keyboard.press('v');
+    else await p.tap('#toYard');
+    await expect(p.locator('#presence')).toContainText('2명',{timeout:20000});
+  }));
+  const key=k=>a.keyboard.press(k);
+  const close=async()=>{
+    await key('Escape');
+    for(const p of both){
+      await expect(p.locator('#court')).toBeHidden();
+      await expect(p.locator('#yardGames')).toBeVisible();
+    }
+  };
+  const invite=async n=>{
+    await key('g');await a.focus('#sport'+n);await key('Enter');
+    await expect(a.locator('#courtFriends button')).toBeEnabled();
+    await a.focus('#courtFriends button');await key('Enter');
+    await b.tap('#accept',{timeout:10000});
+    for(const p of both)await expect(p.locator('#courtMatch')).toBeVisible();
+  };
+  await shot(b,'sports-yard');
+  await b.tap('#yardGames');
+  await shot(b,'sports-menu');
+  await b.tap('#sport13');
+  await expect.poll(()=>a.events.some(m=>m.type==='pose'&&m.activity?.kind===13)).toBe(true);
+  await b.tap('#courtExit');
+  await expect.poll(()=>a.events.filter(m=>m.type==='pose').at(-1).activity).toBeUndefined();
+  await invite(11);
+  await expect(b.locator('#courtAction')).toBeDisabled();
+  const board=await b.locator('#courtCanvas').boundingBox();
+  for(let i=0;i<5;i++){
+    if(i)await key('ArrowRight');
+    await key('Enter');
+    if(i===4)break;
+    await expect(b.locator('#courtHint')).toContainText('나 백');
+    await b.touchscreen.tap(board.x+board.width*(.5+i/15),board.y+board.height*(.5+1/15));
+    await b.tap('#courtAction');
+    await expect(a.locator('#courtHint')).toContainText('나 흑');
+    await key('ArrowUp');
+  }
+  await expect(a.locator('#courtHint')).toContainText('이겼어요');
+  await expect(b.locator('#courtHint')).toContainText('흑 승리');
+  await shot(b,'sports-five');
+  await key('Enter');
+  await expect(b.locator('#courtAction')).toHaveText('다시 하기 수락');
+  await b.tap('#courtAction');
+  await expect(b.locator('#courtHint')).toContainText('나 흑');
+  await close();
+
+  await invite(12);
+  for(let turn=0;turn<10;turn++){
+    await key('1');
+    await expect(a.locator('#courtHint')).toContainText('기다려요');
+    if(!turn)await shot(b,'sports-kick');
+    await b.locator('#goalTargets button').nth(turn%2?0:5).tap();
+    if(turn<9){
+      for(const p of both)await expect(p.locator('#courtAction')).toHaveText('다음 슛');
+      await key('Enter');await b.tap('#courtAction');
+    }
+  }
+  for(const p of both){
+    await expect(p.locator('#courtScore b')).toHaveText(['5','0']);
+    await expect(p.locator('#courtAction')).toHaveText('한 번 더');
+  }
+  await shot(b,'sports-result');
+  await close();
+
+  await invite(10);
+  await a.keyboard.down('ArrowLeft');
+  const rink=await b.locator('#courtCanvas').boundingBox();
+  await b.touchscreen.tap(rink.x+rink.width*.28,rink.y+rink.height*.76);
+  await expect.poll(()=>a.events.some(m=>m.type==='play'&&m.game.pads?.[0].tx<120&&m.game.pads[1].tx>190)).toBe(true);
+  await shot(b,'sports-hockey');
+  await expect(a.locator('#courtScore b')).toHaveText(['0','1'],{timeout:10000});
+  await a.keyboard.up('ArrowLeft');
+  await expect(b.locator('#courtScore b')).toHaveText(['0','1']);
+  await a.context().setOffline(true);
+  for(const p of both)await expect(p.locator('#court')).toBeHidden();
+  await b.tap('#yardGames');await b.tap('#sport12');await b.tap('#sameScreen');
+  await b.locator('#goalTargets button').nth(4).tap();
+  await expect(b.locator('#goalTargets')).toBeHidden();
+  await expect(b.locator('#courtHint')).not.toContainText('하단');
+  await b.tap('#courtAction');
+  await b.setViewportSize({width:568,height:320});
+  await shot(b,'sports-wide');
+  await expect(b.locator('#goalTargets button').last()).toBeInViewport({ratio:1});
+  await b.locator('#goalTargets button').nth(4).tap();
+  await expect(b.locator('#courtScore b')).toHaveText(['0','0']);
+  await b.setViewportSize({width:320,height:568});
+  await b.tap('#courtBack');
+
+  const when=new Date('2026-12-15T03:00:00Z');
+  await b.clock.install({time:when});
+  await b.clock.pauseAt(new Date(+when+2000));
+  await b.tap('#sport13');
+  await b.tap('#courtAction');
+  await b.clock.runFor(940);
+  await expect(b.locator('#courtScore')).toContainText('0점');
+  await expect(b.locator('#courtHint')).toContainText('아쉬워요');
+  for(let i=1;i<=4;i++){
+    await b.clock.runFor(i===1?785:i===4?375:206);
+    await b.tap('#courtAction');
+    await b.clock.runFor(944);
+    await expect(b.locator('#courtScore b')).toHaveText(i+'점');
+  }
+  await expect(b.locator('#courtScore')).toContainText('2단계');
+  await b.clock.runFor(750);
+  await shot(b,'sports-hoops');
+  await b.tap('#courtBack');await b.tap('#sport11');await b.tap('#sameScreen');
+  await b.tap('#courtAction');
+  await expect(b.locator('#courtHint')).toContainText('2P 백');
+  await b.tap('#courtBack');await b.tap('#sport10');await b.tap('#sameScreen');
+  const table=await b.locator('#courtCanvas').boundingBox();
+  await b.touchscreen.tap(table.x+table.width*.09,table.y+table.height*.83);
+  await b.clock.runFor(2200);
+  await expect(b.locator('#courtScore b')).toHaveText(['0','1']);
+  await b.tap('#courtExit');
+  await b.clock.resume();
+  await b.tap('#fromYard');
+  await expect(b.locator('#action')).toHaveText('나뭇잎 연주');
+  expect(errors).toEqual([]);
+});
+
 test('chat connects a keyboard and a 320px touch screen, respects IME, hiding and re-entry',async({browser,baseURL})=>{
   test.setTimeout(180000);
   const {a,b,errors}=await lake(browser,baseURL);

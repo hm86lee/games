@@ -1,10 +1,12 @@
 import {stations} from './home-play.mjs';
-import {HOME,PARK} from './profile.mjs';
+import {HOME,PARK,YARD} from './profile.mjs';
 import {roomAt} from './plan.mjs';
 import {places,delta} from './walk.mjs';
 import {HIDE,SOAP,BOAT,BOX,siteFor} from './outings.mjs';
+import {sportNames,duel,BASKET} from './court-rules.mjs';
 
 export const labels={
+  ...sportNames,
   rest:'쿨쿨',tv:'TV 보기',snack:'간식 먹기',wash:'손 씻기',dress:'옷 갈아입기',garden:'꽃 가꾸기',
   [HIDE]:'숨바꼭질',[SOAP]:'비눗방울',[BOAT]:'보트 타기',[BOX]:'도시락',
   lantern:'랜턴 감기',leaves:'나뭇잎 연주',reflection:'물빛 놀이',watch:'동물 관찰'
@@ -14,7 +16,8 @@ export const labels={
 // lunch contents and garden save never leave a solo player's browser.
 export function activityPacket(view){
   const a=view.home?.active,g=view.game;
-  if(a?.kind==='toilet'||view.walking||view.yard)return;
+  if(a?.kind==='toilet'||view.walking)return;
+  if(view.yard)return view.court?.playing?[view.court.playing]:undefined;
   if(g){
     if(g.kind===BOX&&a?.kind==='snack')return [BOX,a.id];
     if(g.kind===BOAT)return [BOAT,Math.round(g.at),g.lane,Math.round(g.from*1000),Math.round(g.turn),g.jet];
@@ -45,6 +48,10 @@ export function readActivity(data,p,space,now){
   const [kind,...args]=data;
   const [x,z]=p,position={x:x/100,z:z/100};
   if(!args.every(Number.isSafeInteger))return;
+  if(space===YARD){
+    if(!args.length&&(duel(kind)||kind===BASKET))return {kind};
+    return;
+  }
   if(space===HOME){
     if(kind===BOX&&args.length<2&&roomAt(position)==='주방'){
       if(!args.length)return {kind};

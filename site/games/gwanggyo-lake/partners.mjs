@@ -2,6 +2,7 @@ import {actions,sample,SIT,PHOTO,WALK} from './duet.mjs';
 import {places,nearby,delta} from './walk.mjs';
 import {label} from './together.mjs';
 import {HIDE,siteFor} from './outings.mjs';
+import {duel,sportNames} from './court-rules.mjs';
 
 const $=id=>document.getElementById(id);
 export function partners(view,halt,notice,sound,close,capture){
@@ -10,6 +11,7 @@ export function partners(view,halt,notice,sound,close,capture){
   const person=id=>net.sid===id?view:[...net.peers.values()].find(p=>p.sid===id);
   let ask,active,signature='',sequence='',lastCount=-1;
   const partner=pair=>person(pair.ids.find(id=>id!==net.sid));
+  const gameUI=pair=>duel(pair.kind)?view.court:view.outings;
   function button(id,text,action){
     const el=document.createElement('button');
     el.id=id;el.textContent=text;el.onclick=action;
@@ -28,7 +30,7 @@ export function partners(view,halt,notice,sound,close,capture){
     if(ask){
       const incoming=ask.ids[1]===net.sid;
       const other=partner(ask);
-      const what=ask.dest!=null?places[ask.dest].name+'까지':actions[ask.kind];
+      const what=ask.dest!=null?places[ask.dest].name+'까지':sportNames[ask.kind]||actions[ask.kind];
       title.textContent=(other?label(other):'친구')+' · '+what+(incoming?' 어때요?':' 답을 기다려요');
       if(incoming){
         button('accept','수락',()=>{halt();net.send('answer',1,ask.key);}).className='gold';
@@ -37,9 +39,10 @@ export function partners(view,halt,notice,sound,close,capture){
           other.hidden=true;other.feeling=null;other.waveUntil=0;
           net.send('hide',1,other.sid);
         });
+        if(duel(ask.kind))$('accept').focus();
       }else button('cancel','요청 취소',()=>net.send('end',ask.key));
     }else if(active){
-      title.textContent=actions[active.kind];
+      title.textContent=sportNames[active.kind]||actions[active.kind];
       if(active.kind===WALK){
         title.textContent=active.dest==null?'둘이 나란히':places[active.dest].name;
         button('suggest','목적지 제안',()=>$('map').click());
@@ -55,9 +58,11 @@ export function partners(view,halt,notice,sound,close,capture){
       const who=person(id);
       if(!who)return;
       const {x,z,face,seated,walking}=sample(pair,i,now);
-      if(who===view)view.p={x,z};
+      if(who===view&&!duel(pair.kind))view.p={x,z};
+      else if(who===view)Object.assign(view.yard,{p:{x,z},face});
       else Object.assign(who,{x,z,activity:null});
-      Object.assign(who,{face,seated,walking,pair,side:i,feeling:null,waveUntil:0});
+      if(who!==view||!view.yard)who.face=face;
+      Object.assign(who,{seated,walking,pair,side:i,feeling:null,waveUntil:0});
     });
   }
   function finish(key,now){
@@ -70,7 +75,7 @@ export function partners(view,halt,notice,sound,close,capture){
       if(who)Object.assign(who,{pair:null,seated:false,walking:false});
     }
     if(active===pair){
-      if(pair.game)view.outings.leave();
+      if(pair.game)gameUI(pair).leave();
       active=ask=null;
       view.partner=null;
       halt();view.changed=true;
@@ -90,7 +95,7 @@ export function partners(view,halt,notice,sound,close,capture){
   }
   function event(msg){
     if(msg.type==='clear'){
-      if(active?.game)view.outings.leave();
+      if(active?.game)gameUI(active).leave();
       pairs.clear();ask=active=null;
       if(view.pair){
         view.pair=view.partner=null;view.seated=view.walking=false;halt();
@@ -122,9 +127,9 @@ export function partners(view,halt,notice,sound,close,capture){
         render();
       }
       apply(pair,net.now());
-      if(pair.game&&active===pair)view.outings.begin(pair.kind,pair);
+      if(pair.game&&active===pair)gameUI(pair).begin(pair.kind,pair);
     }
-    if(msg.type==='play'&&active?.game&&msg.key===active.key)view.outings.sync(msg);
+    if(msg.type==='play'&&active?.game&&msg.key===active.key)gameUI(active).sync(msg);
     if(msg.type==='leave'&&active?.game&&active.ids.includes(msg.sid))finish(active.key,net.now());
     if(msg.type==='end')finish(msg.key,msg.now);
   }

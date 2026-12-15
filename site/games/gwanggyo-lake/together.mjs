@@ -89,10 +89,11 @@ export function together(view,refresh,notice,event){
     publish(performance.now());
     status(phase);
   }
-  function pose({id,p,sid,social,nick,style,activity}){
+  function pose({id,p,sid,social,nick,style,activity,sports}){
     if(!validId(id)||id===self||!Array.isArray(p)||p.length!==4||!p.every(Number.isInteger))return;
     const peer=peers.get(id)?.sid===sid&&peers.has(id)?peers.get(id):{id,sid,social,nick:nickname(nick),waveUntil:0};
     if(validStyle(style))peer.style=style;
+    peer.sports=sports===1;
     peer.private=p[3]===3;
     if(peer.private)peer.speech=null;
     peer.activity=peer.private?null:activity;
@@ -146,6 +147,7 @@ export function together(view,refresh,notice,event){
       if(sid){
         offset=msg.now-joined;
         const flags=chat?[Number(!view.chatOff)]:[];
+        if(msg.sports===1)flags.push(1);
         send('join',Number(!!view.quiet),chosen,1,...flags);
       }
       if(!space(view))msg.peers.forEach(pose);

@@ -1,0 +1,77 @@
+/* The yard shares the park's glass controls. Keep the camera in reach. */
+@media(max-width:380px){
+  .actions:has(#yardGames:not([hidden])) button{font-size:13px;padding:0 7px;white-space:nowrap}
+  .actions:has(#yardGames:not([hidden])) #photo{padding:0 5px}
+  #fromYard svg{display:none}
+}
+#court{width:min(440px,100% - 16px);max-width:none;padding:12px 16px 18px;background:linear-gradient(155deg,#244c5b,#14253a 75%);border-radius:24px;border:1px solid #b9ecff50;box-shadow:0 14px 60px #061c3088;color:#fff9ec}
+#court::backdrop{background:#10263780;backdrop-filter:blur(6px)}
+#court .bar{gap:8px;margin:0 0 12px}
+#courtTitle{margin-right:auto;padding-left:4px;font-size:19px}
+#court .bar button{background:#ffffff12}
+#court canvas{position:static;display:block;width:100%;height:auto;cursor:default}
+#courtMenu{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#courtMenu button{display:grid;gap:0;overflow:hidden;background:#ffffff0e;border:1px solid #ffffff29;border-radius:17px;text-align:left;justify-content:stretch;padding-bottom:12px}
+#courtMenu button:hover,#courtMenu button:focus-visible,#courtFriends button:hover{background:#ffffff21}
+#courtMenu canvas{pointer-events:none}
+#courtMenu strong{font-size:16px;margin:9px 0 2px}
+#courtMenu span{font-size:13px;font-weight:500;color:#c4dedf}
+#courtMenu strong,#courtMenu span{padding-inline:12px}
+#courtPlayers{text-align:center}
+#courtRules{background:#101f3266;padding:12px 16px;border-radius:14px;word-break:keep-all;color:#fff3d3}
+#courtFriends{display:grid;gap:6px;color:#c9e6ed;font-size:14px;margin:10px auto 20px;word-break:keep-all}
+#courtFriends button,#sameScreen{width:100%;background:#ffffff14;border-radius:14px}
+#courtFriends button{color:#9dffe3;background:#26545e}
+#sameScreen{font-size:15px;border:1px solid #ffffff40}
+#courtMatch{display:grid;justify-items:center;gap:12px;align-items:center}
+#courtScore{display:flex;align-items:center;justify-content:space-between;width:100%;gap:10px;font-variant-numeric:tabular-nums;font-weight:700;padding:0 4px}
+#courtScore>div{display:grid;grid-template-columns:1fr auto;align-items:center;flex:1;color:#83f6d9;gap:0 6px;min-width:0;padding:4px 10px;border-radius:12px;background:#0b273e9c}
+#courtScore>div:last-child{color:#ffa894}
+#courtScore>div.current{box-shadow:inset 0 0 0 2px var(--honey)}
+#courtScore b{font-size:22px;color:#fff4d2}
+#courtScore .blackStone,#courtScore .whiteStone{width:19px;height:19px;border-radius:50%;margin:5px 0;background:linear-gradient(#636874,#071127 70%);border:1px solid #81909d}
+#courtScore .whiteStone{background:linear-gradient(white,#efece0);border-color:#d8d7d1}
+#courtScore span{font-size:15px;overflow-wrap:anywhere}
+#courtScore small{grid-column:span 2;text-align:left;margin:0;line-height:1.25;letter-spacing:4px;font-weight:800}
+#courtField{position:relative;width:min(100%,max(235px,100dvh - 260px));border-radius:16px;box-shadow:0 4px 0 #081b2f,0 6px 16px #06142655}
+#courtCanvas{border-radius:inherit}
+#courtCanvas:focus-visible{outline:2px solid #fff7de;outline-offset:2px}
+#court[data-game="10"] #courtField{width:min(100%,max(180px,(100dvh - 222px)/1.4));box-shadow:0 0 0 3px #7fcfec90,0 6px 0 #091c37}
+#court[data-game="10"] #courtCanvas{cursor:grab}
+#court[data-game="11"] #courtCanvas{cursor:crosshair}
+#court[data-game="11"] #courtField{border-radius:6px;box-shadow:0 4px 0 #ae6939}
+#court[data-game="12"] #courtField{width:100%}
+#courtControls{display:grid;gap:8px;justify-items:center;align-items:center;width:100%}
+#courtHint{text-align:center;font-size:14px;word-break:keep-all;color:#e2f6fa;min-height:22px}
+#courtAction{min-width:60%;padding:0 20px;min-height:48px;font-size:16px}
+#courtAction[aria-disabled=true]{background:#ffedbcaa}
+#goalTargets{position:absolute;inset:16% 5% 31%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:4px;padding:4px}
+#goalTargets button{min-width:0;border-radius:12px;background:#133046bb;border:1px solid #f5ffffad;color:#fffbe4;font-size:14px;letter-spacing:-.05em;word-break:keep-all}
+@media(hover:hover){#goalTargets button:hover{color:#102e3c;background:var(--honey)}}
+#goalTargets button:focus-visible{color:#102e3c;background:var(--honey)}
+@media(max-width:385px),(max-height:610px){
+  #court{padding:8px 10px 12px}
+  #court .bar{margin:0 0 8px}
+  #courtScore{padding:0;gap:6px}
+  #courtScore>div{padding:3px 8px}
+  #courtMenu,#courtMatch{gap:9px}
+  #courtMenu span{font-size:12px}
+  #courtMenu strong,#courtMenu span{padding-inline:9px}
+  #courtScore span,#courtHint,#goalTargets button{font-size:13px}
+}
+@media(max-height:480px) and (min-width:490px){
+  #court{width:min(96%,660px);padding:5px 12px 10px}
+  #court .bar{margin:0 0 5px}
+  #courtMenu{grid-template-columns:repeat(4,1fr)}
+  #courtMenu strong,#courtMenu span{padding-inline:5px}
+  #courtMatch{grid-template-columns:1.2fr 1fr;gap:6px 16px}
+  #courtField{grid-area:1/1/3/2;width:min(100%,100dvh - 88px)}
+  #court[data-game="10"] #courtField{width:min(100%,(100dvh - 88px)/1.4)}
+  #court[data-game="12"] #courtField{width:min(100%,(100dvh - 88px)/.9)}
+  #courtScore{align-self:end}
+  #courtControls{align-self:start}
+  #courtScore span,#courtHint,#goalTargets button{font-size:12px}
+  #courtScore small{letter-spacing:1px}
+  #courtPlayers h3{margin-top:5px}
+  #courtFriends{margin:4px auto 8px}
+}
