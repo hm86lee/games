@@ -72,7 +72,7 @@ export function nameTags(){
         if(x>=rect.right+4||x+w<=rect.left-4||y>=rect.bottom+3||y+h<=rect.top-3)continue;
         // A short sideways shift keeps adjacent speakers above their own heads.
         const side=row.x>(rect.left+rect.right)/2?rect.right+4:rect.left-w-4;
-        if(placed.length===1&&Math.abs(side-x)<30&&side>=4&&side+w<=width-4)x=side;
+        if(placed.length===1&&Math.abs(side-x)<Math.max(30,w*.4)&&side>=4&&side+w<=width-4)x=side;
         else y=rect.top-h-3;
       }
       placed.push({left:x,right:x+w,top:y,bottom:y+h});

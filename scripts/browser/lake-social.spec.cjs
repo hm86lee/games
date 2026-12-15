@@ -79,16 +79,17 @@ test('chat connects a keyboard and a 320px touch screen, respects IME, hiding an
   await input.fill('카톡 알려 줘');
   await a.keyboard.press('Enter');
   await expect(a.locator('#chatStatus')).toContainText('연락처');
-  await input.fill('같이 보트 탈래?');
+  await input.fill('호수에서 같이 걸을까?');
   await input.dispatchEvent('compositionstart');
   await a.keyboard.press('Enter');
   await input.dispatchEvent('compositionend');
   expect(a.events.some(m=>m.type==='chat')).toBe(false);
   await a.keyboard.press('Enter');
   await expect(b.locator('#unread')).toHaveText('1');
-  await expect(b.locator('#nametags b:visible')).toHaveText('같이 보트 탈래?');
+  await expect(b.locator('#nametags b:visible')).toHaveText('호수에서 같이 걸을까?');
   await shot(b,'chat-speech');
   await b.tap('#chatOpen');
+  await expect(b.locator('#near')).toBeHidden();
   await expect(b.locator('#unread')).toBeHidden();
   await expect(b.locator('#chatLog')).toContainText('Mango7');
   await b.tap('#quickChat');
@@ -132,6 +133,7 @@ test('chat connects a keyboard and a 320px touch screen, respects IME, hiding an
   expect(b.events.some(m=>m.type==='chat'&&m.text==='새 산책')).toBe(false);
   await b.tap('#chatEnabled');
   await b.tap('#chatClose');
+  await expect(b.locator('#near')).toBeVisible();
   await a.keyboard.press('Escape');
   await a.keyboard.press('Enter');
   await expect(a.locator('#action')).toHaveText('일어나기');

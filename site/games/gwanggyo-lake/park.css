@@ -88,6 +88,11 @@ nav{gap:4px}
 #nametags>div{position:absolute;left:0;top:0;display:grid;justify-items:center;gap:7px;width:max-content}
 #nametags b{position:relative;padding:7px 12px;background:#fff8e6;color:#202635;font-size:14px;line-height:1.4;max-width:min(225px,65vw);overflow-wrap:anywhere;text-align:center;border-radius:15px;box-shadow:0 3px 12px #18122d42}
 #nametags b::after{content:'';position:absolute;top:100%;left:calc(50% - 6px);border:6px solid transparent;border-top-color:#fff8e6}
+@media(max-width:520px){
+  /* Reserve room for two speakers side by side, even at the edge of the deck. */
+  #nametags b{max-width:42vw;padding:6px 9px;font-size:13px;word-break:keep-all;text-wrap:balance}
+  body:has(#chatPanel[open]) main :is(#near,#watch){visibility:hidden}
+}
 #nametags span{display:flex;align-items:center;gap:5px;border-radius:18px;padding:4px 9px;background:#172238e8;border:1px solid #fff5;box-shadow:0 2px 8px #20183142;font-weight:700;color:#fff9e9;font-size:clamp(12px,1.2vw,14px);white-space:nowrap;line-height:1.2}
 #nametags span::before{content:"";height:8px;width:8px;flex:none;border-radius:50%;background:var(--coat)}
 #nametags [data-self=true]{color:#ffe4a2;border-color:#ffdb88bf}
